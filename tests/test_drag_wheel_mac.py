@@ -138,3 +138,64 @@ def test_wheel_description_on_mac_mentions_finder_and_command_option(monkeypatch
         assert LanguageManager.tr("wheel_cfg_trigger_ctrl_alt").startswith("⌥⌘")
     finally:
         LanguageManager.set_language(before)
+
+
+# --------------------------------------------------------------------------- açılış yönlendirme
+# Yardımcı ana uygulamayla aynı paket kimliğini taşır; macOS, Finder'dan açılan dosyaları ve
+# uygulamayı yeniden açma isteğini çalışan yardımcıya gönderebilir. Yardımcı bunları ana
+# uygulamaya iletmelidir.
+from PyQt6.QtCore import QEvent, QUrl  # noqa: E402
+
+
+class _FakeEvent:
+    def __init__(self, kind, path=""):
+        self._kind, self._path = kind, path
+
+    def type(self):
+        return self._kind
+
+    def file(self):
+        return self._path
+
+    def url(self):
+        return QUrl.fromLocalFile(self._path)
+
+
+def _forwarder(clock):
+    from src.core.drag_wheel_service import MacLaunchForwarder
+    calls = []
+    fwd = MacLaunchForwarder(lambda action, paths: calls.append((action, paths)), clock=clock)
+    return fwd, calls
+
+
+def test_forwarder_sends_finder_pdf_to_main_app(tmp_path):
+    pdf = tmp_path / "a.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    t = [100.0]
+    fwd, calls = _forwarder(lambda: t[0])
+    assert fwd.eventFilter(None, _FakeEvent(QEvent.Type.FileOpen, str(pdf))) is True
+    assert calls == [("open", [str(pdf)])]
+
+
+def test_forwarder_ignores_non_pdf(tmp_path):
+    txt = tmp_path / "a.txt"
+    txt.write_text("x")
+    fwd, calls = _forwarder(lambda: 100.0)
+    assert fwd.eventFilter(None, _FakeEvent(QEvent.Type.FileOpen, str(txt))) is False
+    assert calls == []
+
+
+def test_forwarder_reopen_after_startup_opens_main_app():
+    t = [100.0]
+    fwd, calls = _forwarder(lambda: t[0])
+    fwd.eventFilter(None, _FakeEvent(QEvent.Type.ApplicationActivate))  # açılışta etkinleşme
+    assert calls == []
+    t[0] += 10
+    fwd.eventFilter(None, _FakeEvent(QEvent.Type.ApplicationActivate))  # kullanıcı uygulamayı açtı
+    assert calls == [("open", [])]
+
+
+def test_empty_open_payload_activates_main_window():
+    from src.core.drag_wheel_service import build_payload
+    assert build_payload("open", []) == "__ACTIVATE__"
+    assert build_payload("open", ["/a.pdf"]) == "/a.pdf"

@@ -19,7 +19,7 @@ import sys
 import tempfile
 from typing import List, Optional
 
-from PyQt6.QtCore import QLockFile, QObject, QPoint, QSettings, QTimer
+from PyQt6.QtCore import QEvent, QLockFile, QObject, QPoint, QSettings, QTimer
 from PyQt6.QtGui import QAction, QCursor
 from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 
@@ -163,6 +163,8 @@ def allow_foreground(pid: Optional[int] = None) -> None:
 
 def build_payload(action: str, paths: List[str]) -> str:
     """Çalışan AuraPDF örneğine gönderilen IPC iletisi (main.py ile uyumlu)."""
+    if action == "open" and not paths:
+        return "__ACTIVATE__"  # boş ileti ana uygulamada okunmaz; pencereyi öne getirme isteği
     lines = list(paths) if action == "open" else [f"__WHEEL__:{action}"] + list(paths)
     return chr(10).join(lines)
 
@@ -237,6 +239,38 @@ def set_autostart(enabled: bool) -> bool:
                     pass
         return True
     except Exception:
+        return False
+
+
+# ----------------------------------------------------------------------------- macOS açılış yönlendirme
+class MacLaunchForwarder(QObject):
+    """macOS: yardımcıya gelen açılış isteklerini ana uygulamaya iletir.
+
+    Yardımcı ana uygulamayla aynı paketten (aynı paket kimliğiyle) çalışır. Ana uygulama kapalıyken
+    macOS, Finder'dan açılan PDF'leri (QFileOpenEvent) ve uygulamayı yeniden açma isteğini
+    (Dock / Applications / Spotlight: ApplicationActivate) çalışan yardımcıya gönderir.
+    Bunlar yakalanmazsa kullanıcı uygulamayı açtığında hiçbir pencere görünmez."""
+
+    STARTUP_GRACE_S = 3.0  # yardımcının kendi açılışındaki etkinleşme bir istek değildir
+
+    def __init__(self, forward, clock=None, parent=None):
+        super().__init__(parent)
+        import time
+        self._forward = forward
+        self._clock = clock or time.monotonic
+        self._started = self._clock()
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt adı)
+        kind = event.type()
+        if kind == QEvent.Type.FileOpen:
+            path = event.file() or event.url().toLocalFile()
+            if path and path.lower().endswith(".pdf") and os.path.isfile(path):
+                self._forward("open", [os.path.abspath(path)])
+                return True
+            return False
+        if kind == QEvent.Type.ApplicationActivate:
+            if self._clock() - self._started >= self.STARTUP_GRACE_S:
+                self._forward("open", [])
         return False
 
 
@@ -444,6 +478,10 @@ def run_tray_app(app) -> int:
         return 0
 
     service = DragWheelService(app)
+    forwarder = None
+    if sys.platform == "darwin":
+        forwarder = MacLaunchForwarder(service._on_choice, parent=app)
+        app.installEventFilter(forwarder)
     tray = QSystemTrayIcon(AuraIconFactory.icon_app(), app)
     tray.setToolTip(LanguageManager.tr("tray_tooltip"))
 
@@ -471,7 +509,7 @@ def run_tray_app(app) -> int:
     tray.show()
 
     # Nesneleri uygulama ömrü boyunca canlı tut
-    app._aura_tray_refs = (service, tray, menu, mutex)
+    app._aura_tray_refs = (service, tray, menu, mutex, forwarder)
     code = app.exec()
     service.stop()
     tray.hide()
