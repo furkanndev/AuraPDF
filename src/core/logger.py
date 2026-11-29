@@ -3,6 +3,7 @@ AuraPDF merkezi günlük (log) modülü.
 
 Günlükler kullanıcının yazma izni olan bir klasöre yazılır:
   Windows : %LOCALAPPDATA%\\AuraPDF\\logs\\aurapdf.log
+  macOS   : ~/Library/Logs/AuraPDF/aurapdf.log
   Diğer   : ~/.local/state/AuraPDF/logs/aurapdf.log
 
 Program Files altına kurulu sürümde uygulama klasörü yazılamaz; bu yüzden
@@ -21,6 +22,8 @@ def get_log_dir() -> str:
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
         path = os.path.join(base, "AuraPDF", "logs")
+    elif sys.platform == "darwin":
+        path = os.path.join(os.path.expanduser("~"), "Library", "Logs", "AuraPDF")
     else:
         base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
         path = os.path.join(base, "AuraPDF", "logs")

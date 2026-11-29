@@ -214,9 +214,10 @@ def activate_window(window):
         window.showMaximized()
         window.raise_()
         window.activateWindow()
-        import ctypes
-        hwnd = int(window.winId())
-        ctypes.windll.user32.SetForegroundWindow(hwnd)
+        if sys.platform == "win32":
+            import ctypes
+            hwnd = int(window.winId())
+            ctypes.windll.user32.SetForegroundWindow(hwnd)
     except Exception:
         pass
 
@@ -282,25 +283,26 @@ def main():
         sys.exit(0)
 
     _silence_system_sounds()
-    import ctypes
-    try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("aurapdf.app")
-    except Exception:
-        pass
-
-    # Windows Per-Monitor V2 DPI Awareness ayarla
-    # Bu ayar, Windows'un uygulamayı bulanık bitmap ölçeklemesiyle (blurry bitmap stretching)
-    # bozmasını engeller ve tüm ekranlarda kristal netliğinde vektörel çizim sağlar.
-    try:
-        ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
-    except Exception:
+    if sys.platform == "win32":
+        import ctypes
         try:
-            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("aurapdf.app")
+        except Exception:
+            pass
+
+        # Windows Per-Monitor V2 DPI Awareness ayarla
+        # Bu ayar, Windows'un uygulamayı bulanık bitmap ölçeklemesiyle (blurry bitmap stretching)
+        # bozmasını engeller ve tüm ekranlarda kristal netliğinde vektörel çizim sağlar.
+        try:
+            ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
         except Exception:
             try:
-                ctypes.windll.user32.SetProcessDPIAware()
+                ctypes.windll.shcore.SetProcessDpiAwareness(2)
             except Exception:
-                pass
+                try:
+                    ctypes.windll.user32.SetProcessDPIAware()
+                except Exception:
+                    pass
 
     os.environ["QT_ENABLE_HIGHDPI_SCALING"] = "1"
     os.environ["QT_SCALE_FACTOR_ROUNDING_POLICY"] = "PassThrough"

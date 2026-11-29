@@ -5,7 +5,7 @@ from typing import Optional, List, Dict, Any, Tuple
 from PyQt6.QtWidgets import (QGraphicsItem, QMenu, QLineEdit, QMessageBox, QDialog, QVBoxLayout,
                              QHBoxLayout, QPushButton, QSlider, QLabel)
 from PyQt6.QtGui import (QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QFontMetricsF,
-                         QPixmap, QImage, QPainterPath, QLinearGradient)
+                         QPixmap, QImage, QPainterPath, QLinearGradient, QDesktopServices)
 from PyQt6.QtCore import (Qt, QRectF, QPointF, QUrl)
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QVideoWidget
@@ -2328,7 +2328,7 @@ class InternalVideoPlayerDialog(QDialog):
             if self.video_url_or_path.startswith("http://") or self.video_url_or_path.startswith("https://"):
                 webbrowser.open(self.video_url_or_path)
             elif os.path.exists(self.video_url_or_path):
-                os.startfile(self.video_url_or_path)
+                QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(self.video_url_or_path)))
         except Exception as e:
             QMessageBox.warning(self, LanguageManager.tr("error"), LanguageManager.tr("ui_harici_oynatici_acilamadi", e=e))
 
@@ -2695,7 +2695,7 @@ class PDFVideoItem(QGraphicsItem):
             if self.video_url.startswith("http://") or self.video_url.startswith("https://"):
                 webbrowser.open(self.video_url)
             elif os.path.exists(self.video_url):
-                os.startfile(self.video_url)
+                QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(self.video_url)))
         except Exception as e:
             print(f"Cannot open video: {e}")
 
