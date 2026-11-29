@@ -46,3 +46,21 @@ def test_main_windows_only_calls_are_guarded():
     idx = src.index("SetCurrentProcessExplicitAppUserModelID")
     guard = src.rfind('if sys.platform == "win32":', 0, idx)
     assert guard != -1 and idx - guard < 200, "AppUserModelID/DPI çağrıları Windows koşuluna alınmalı"
+
+
+def test_external_video_open_failure_is_reported(monkeypatch, tmp_path):
+    # os.startfile hata fırlatırdı ve kullanıcı uyarı görürdü; QDesktopServices False döner — uyarı kaybolmamalı
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from src.document import media_items as mi
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"x")
+    warnings = []
+    monkeypatch.setattr(mi.QDesktopServices, "openUrl", staticmethod(lambda url: False))
+    monkeypatch.setattr(mi.QMessageBox, "warning", staticmethod(lambda *a, **k: warnings.append(a)))
+
+    class FakeDialog:
+        video_url_or_path = str(video)
+
+    mi.InternalVideoPlayerDialog._open_external(FakeDialog())
+    assert len(warnings) == 1

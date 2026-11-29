@@ -2329,7 +2329,9 @@ class InternalVideoPlayerDialog(QDialog):
             if self.video_url_or_path.startswith("http://") or self.video_url_or_path.startswith("https://"):
                 webbrowser.open(self.video_url_or_path)
             elif os.path.exists(self.video_url_or_path):
-                QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(self.video_url_or_path)))
+                # Açılamazsa bildir (ilişkili uygulama yoksa openUrl False döner)
+                if not QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(self.video_url_or_path))):
+                    raise OSError(self.video_url_or_path)
         except Exception as e:
             QMessageBox.warning(self, LanguageManager.tr("error"), LanguageManager.tr("ui_harici_oynatici_acilamadi", e=e))
 
@@ -2696,7 +2698,9 @@ class PDFVideoItem(QGraphicsItem):
             if self.video_url.startswith("http://") or self.video_url.startswith("https://"):
                 webbrowser.open(self.video_url)
             elif os.path.exists(self.video_url):
-                QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(self.video_url)))
+                # Açılamazsa bildir (ilişkili uygulama yoksa openUrl False döner)
+                if not QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(self.video_url))):
+                    raise OSError(self.video_url)
         except Exception as e:
             print(f"Cannot open video: {e}")
 
