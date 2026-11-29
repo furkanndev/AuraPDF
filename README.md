@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/furkanndev/AuraPDF/releases/latest"><img src="https://img.shields.io/badge/release-Pro%20v2.3.2-2563eb?style=flat-square" alt="Latest release" /></a>
+  <a href="https://github.com/furkanndev/AuraPDF/releases/latest"><img src="https://img.shields.io/badge/release-Pro%20v2.3.3-2563eb?style=flat-square" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20%7C%20macOS%2014.4%2B-0078D6?style=flat-square" alt="Windows 10 and 11, macOS 14.4 or later" />
   <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square" alt="Python 3.12 or later" />
   <img src="https://img.shields.io/badge/UI-PyQt6-41CD52?style=flat-square" alt="PyQt6" />
