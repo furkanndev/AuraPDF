@@ -3,6 +3,7 @@ AuraPDF - API anahtarı gibi gizli değerleri kullanıcı hesabına bağlı olar
 
 Windows'ta DPAPI (CryptProtectData) kullanılır: şifreli değer yalnızca aynı
 Windows kullanıcı hesabında çözülebilir. Kayıt defterinde düz metin tutulmaz.
+macOS'ta değer Anahtar Zinciri'nde tutulur (QSettings'te yalnızca "keychain:" işareti).
 Diğer platformlarda (veya DPAPI kullanılamazsa) değer olduğu gibi saklanır.
 
 Saklama biçimi:  "dpapi:<base64>"  — önekli olmayan değerler eski sürümlerden
@@ -13,6 +14,11 @@ import base64
 import sys
 
 _PREFIX = "dpapi:"
+
+# macOS: değer Anahtar Zinciri'nde ("AuraPDF" servisi, hesap = ayar anahtarı) tutulur;
+# QSettings'e yalnızca bu işaret yazılır.
+_KEYCHAIN_SERVICE = "AuraPDF"
+_KEYCHAIN_MARKER = "keychain:"
 
 
 def _dpapi(data: bytes, encrypt: bool) -> bytes:
@@ -72,12 +78,78 @@ def is_protected(stored: str) -> bool:
     return (stored or "").startswith(_PREFIX)
 
 
+def _keychain_get(key: str) -> str:
+    try:
+        import keyring
+        return keyring.get_password(_KEYCHAIN_SERVICE, key) or ""
+    except Exception as e:
+        _log_keychain_error("read", e)
+        return ""
+
+
+def _keychain_set(key: str, value: str) -> bool:
+    try:
+        import keyring
+        keyring.set_password(_KEYCHAIN_SERVICE, key, value)
+        return True
+    except Exception as e:
+        _log_keychain_error("write", e)
+        return False
+
+
+def _keychain_delete(key: str) -> None:
+    try:
+        import keyring
+        from keyring.errors import PasswordDeleteError
+        try:
+            keyring.delete_password(_KEYCHAIN_SERVICE, key)
+        except PasswordDeleteError:
+            pass  # zaten yok
+    except Exception as e:
+        _log_keychain_error("delete", e)
+
+
+def _log_keychain_error(action: str, error: Exception) -> None:
+    try:
+        from src.core.logger import logger
+        logger.warning("Keychain %s failed: %s", action, error)
+    except Exception:
+        pass
+
+
+def _read_secret_mac(settings, key: str, stored: str) -> str:
+    if stored == _KEYCHAIN_MARKER:
+        return _keychain_get(key)
+    if stored and not is_protected(stored):
+        # Eski düz metin değer: Anahtar Zinciri'ne taşınır; taşınamazsa olduğu gibi bırakılır.
+        value = stored.strip()
+        if _keychain_set(key, value):
+            try:
+                settings.setValue(key, _KEYCHAIN_MARKER)
+            except Exception:
+                pass
+        return value
+    return ""
+
+
+def _write_secret_mac(settings, key: str, value: str) -> None:
+    value = (value or "").strip()
+    if not value:
+        _keychain_delete(key)
+        settings.setValue(key, "")
+        return
+    # Anahtar Zinciri kullanılamıyorsa değer düz metin olarak asla yazılmaz.
+    settings.setValue(key, _KEYCHAIN_MARKER if _keychain_set(key, value) else "")
+
+
 def read_secret(settings, key: str) -> str:
     """QSettings'ten gizli değeri okur; eski düz metin değeri bulursa şifreleyip geri yazar."""
     try:
         stored = str(settings.value(key, "", type=str) or "")
     except Exception:
         stored = ""
+    if sys.platform == "darwin":
+        return _read_secret_mac(settings, key, stored)
     if stored and not is_protected(stored) and sys.platform == "win32":
         try:
             settings.setValue(key, protect(stored))
@@ -88,4 +160,7 @@ def read_secret(settings, key: str) -> str:
 
 
 def write_secret(settings, key: str, value: str) -> None:
+    if sys.platform == "darwin":
+        _write_secret_mac(settings, key, value)
+        return
     settings.setValue(key, protect(value))
