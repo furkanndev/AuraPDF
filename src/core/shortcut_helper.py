@@ -5,9 +5,11 @@ Klavye ve fare kısayollarının serileştirilmesi, ayrıştırılması,
 arayüzde gösterimi ve olay eşleştirmelerini yönetir.
 """
 
+import sys
 from typing import Optional, Tuple, Dict, Any, List
 from PyQt6.QtCore import Qt
 from src.core.i18n import LanguageManager
+from src.core.platform.keys import mac_modifier_symbols, mac_shortcut_text
 
 
 MOUSE_BUTTON_MAP: Dict[str, Qt.MouseButton] = {
@@ -111,10 +113,14 @@ def format_shortcut_display(shortcut_str: Optional[str]) -> str:
         
         mods = parts[:-1]
         if mods:
+            if sys.platform == "darwin":
+                return f"🖱️ {mac_modifier_symbols(mods)} + {btn_text}"
             return f"🖱️ {' + '.join(mods)} + {btn_text}"
         return f"🖱️ {btn_text}"
-    
-    # Standart klavye kısayolu
+
+    # Standart klavye kısayolu (macOS'ta ⌘ ⌥ ⇧ simgeleriyle)
+    if sys.platform == "darwin":
+        return mac_shortcut_text(shortcut_str)
     return shortcut_str
 
 
@@ -133,4 +139,7 @@ def get_mouse_preset_options() -> List[Tuple[str, str]]:
         ("Ctrl+Mouse:XButton2", f"Ctrl + {LanguageManager.tr('shortcut_mouse_xbutton2')}"),
         ("Alt+Mouse:Middle", f"Alt + {LanguageManager.tr('shortcut_mouse_middle')}"),
     ]
+    if sys.platform == "darwin":
+        presets = [(value, f"{mac_modifier_symbols(value.split('+')[:-1])} + {label.split(' + ', 1)[1]}"
+                    if "+" in value else label) for value, label in presets]
     return presets

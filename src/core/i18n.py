@@ -1,5 +1,10 @@
 
 # --- 0. ÇOKLU DİL YÖNETİCİSİ (LANGUAGE MANAGER) ---
+import sys
+
+from src.core.platform.keys import mac_shortcut_text
+
+
 class LanguageManager:
     current_lang = "tr"
     TRANSLATIONS = {
@@ -5013,9 +5018,22 @@ class LanguageManager:
     @classmethod
     def tr(cls, key: str, **kwargs) -> str:
         lang_dict = cls.TRANSLATIONS.get(cls.current_lang, {})
-        text = lang_dict.get(key)
-        if text is None:
-            text = cls.TRANSLATIONS.get("en", {}).get(key, key)
+        en_dict = cls.TRANSLATIONS.get("en", {})
+        if sys.platform == "darwin":
+            # macOS'a özel metin ("<anahtar>@mac") varsa o kullanılır; yoksa kısayollar ⌘ ⌥ ⇧ olur.
+            mac_key = key + "@mac"
+            text = lang_dict.get(mac_key)
+            if text is None:
+                text = lang_dict.get(key)
+            if text is None:
+                text = en_dict.get(mac_key)
+            if text is None:
+                text = en_dict.get(key, key)
+            text = mac_shortcut_text(text)
+        else:
+            text = lang_dict.get(key)
+            if text is None:
+                text = en_dict.get(key, key)
         if kwargs:
             try:
                 return text.format(**kwargs)

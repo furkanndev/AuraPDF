@@ -1,0 +1,47 @@
+"""
+AuraPDF - macOS kısayol gösterimi
+=================================
+Qt, macOS'ta `Ctrl` kısayollarını Command tuşuna eşler. Kayıtlı kısayollar ve çeviri
+metinleri "Ctrl+Z" biçiminde kalır; macOS'ta ekranda gösterilirken ⌘ ⌥ ⇧ simgelerine çevrilir.
+
+"Alt" ve "Shift" yalnızca bir kısayol zincirinin parçasıysa (bir "+" ile başka bir tuşa
+bağlıysa) çevrilir; böylece Türkçe "Alt Bilgi", "Alt Sayfa" gibi metinler bozulmaz.
+"""
+
+import re
+from functools import lru_cache
+
+# Apple menülerindeki değiştirici sırası: Control, Option, Shift, Command
+_APPLE_ORDER = ("Meta", "Alt", "Shift", "Ctrl")
+MAC_SYMBOLS = {"Ctrl": "⌘", "Alt": "⌥", "Shift": "⇧", "Meta": "⌃"}
+
+_MOD = r"(?:Ctrl|Shift|Alt)"
+_CHAIN = re.compile(
+    r"\b(?P<mods>" + _MOD + r"(?:\s*\+\s*" + _MOD + r"\b)*)\b"
+    # Ayırıcı "+" ve ardından gelen tuş (tuş kalır, ayırıcı düşer) ...
+    r"(?P<sep>\s*\+\s*(?=[^\s)\]])"
+    # ... veya tek başına "-", "+", "=" tuşundan önceki boşluk ("Ctrl +", "Ctrl -")
+    r"|\s*(?=[-+=](?:[\s)\]]|$)))?"
+)
+
+
+def _replace(match: "re.Match") -> str:
+    mods = [m.strip() for m in match.group("mods").split("+")]
+    if "Ctrl" not in mods and len(mods) == 1 and match.group("sep") is None:
+        return match.group(0)  # tek başına "Alt"/"Shift" kelimesi: kısayol değil
+    return mac_modifier_symbols(mods)
+
+
+@lru_cache(maxsize=4096)
+def mac_shortcut_text(text: str) -> str:
+    """Metindeki "Ctrl+Shift+S" gibi kısayol zincirlerini "⇧⌘S" biçimine çevirir."""
+    if not text or not any(m in text for m in ("Ctrl", "Alt", "Shift")):
+        return text
+    return _CHAIN.sub(_replace, text)
+
+
+def mac_modifier_symbols(modifiers) -> str:
+    """["Ctrl", "Shift"] gibi değiştirici adlarını Apple sırasıyla (⌃⌥⇧⌘) simgelere çevirir."""
+    names = [m.strip() for m in modifiers]
+    ordered = sorted(names, key=lambda m: _APPLE_ORDER.index(m) if m in _APPLE_ORDER else len(_APPLE_ORDER))
+    return "".join(MAC_SYMBOLS.get(m, m) for m in ordered)
