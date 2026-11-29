@@ -1,4 +1,5 @@
 from typing import Optional
+import ntpath
 import os
 import tempfile
 import pymupdf as fitz
@@ -21,6 +22,7 @@ from src.ui.ui_style import get_checked_tool_css
 from PyQt6.QtWidgets import QStyle
 from src.core.platform.fonts import ui_font_family
 from src.core.platform.keys import shortcut_label
+from src.core.platform.shell import open_path, reveal_in_file_manager
 
 # --- 1.5. MODERN HYPERLINK BAĞLANTI DİYALOĞU ---
 class AuraLinkInputDialog(QDialog):
@@ -4626,11 +4628,12 @@ class ThumbnailsDock(QDockWidget):
         try:
             content = tab_doc.doc.embfile_get(name)
             temp_dir = tempfile.gettempdir()
-            safe_name = os.path.basename(name)
+            safe_name = ntpath.basename(name.replace('/', '\\')) or 'attachment'
             out_path = os.path.join(temp_dir, safe_name)
             with open(out_path, "wb") as f:
                 f.write(content)
-            os.startfile(out_path)
+            if not open_path(out_path):
+                raise OSError(out_path)
         except Exception as e:
             QMessageBox.warning(self, LanguageManager.tr("app_title"), LanguageManager.tr("ui_ek_acilamadi", e=e))
 
@@ -4640,7 +4643,7 @@ class ThumbnailsDock(QDockWidget):
             return
         try:
             content = tab_doc.doc.embfile_get(name)
-            safe_name = os.path.basename(name)
+            safe_name = ntpath.basename(name.replace('/', '\\')) or 'attachment'
             out_path, _ = QFileDialog.getSaveFileName(self, LanguageManager.tr("sidebar_save_attachment"), safe_name)
             if out_path:
                 with open(out_path, "wb") as f:

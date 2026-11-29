@@ -32,6 +32,7 @@ from src.ui.dialog_theme import apply_aura_dialog_style, AuraInfoCard, get_theme
 from src.ui.aura_stepper import AuraSpinBox
 from src.ui.icons import AuraIconFactory
 from src.core.platform.fonts import content_font_family, ui_font_family, ui_font_label
+from src.core.platform.shell import open_path, reveal_in_file_manager
 
 
 def get_spinbox_stylesheet(parent=None) -> str:
@@ -1061,10 +1062,7 @@ class PDFToWordDialog(QDialog):
                 QMessageBox.StandardButton.Yes
             )
             if reply == QMessageBox.StandardButton.Yes:
-                try:
-                    os.startfile(dest)
-                except Exception:
-                    pass
+                open_path(dest)
             self.accept()
         else:
             QMessageBox.critical(self, LanguageManager.tr("error"), message)
@@ -3638,10 +3636,7 @@ class PDFToPowerPointDialog(QDialog):
                                          f"{LanguageManager.tr('pptx_success', path=dest)}\n\n{LanguageManager.tr('pptx_open_now')}",
                                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
             if reply == QMessageBox.StandardButton.Yes:
-                try:
-                    os.startfile(dest)
-                except Exception:
-                    pass
+                open_path(dest)
             self.accept()
         else:
             QMessageBox.critical(self, LanguageManager.tr("error"), message)
@@ -3939,10 +3934,7 @@ class PDFToExcelDialog(QDialog):
                                          f"{LanguageManager.tr('excel_success', path=dest)}\n\n{LanguageManager.tr('excel_open_now')}",
                                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
             if reply == QMessageBox.StandardButton.Yes:
-                try:
-                    os.startfile(dest)
-                except Exception:
-                    pass
+                open_path(dest)
             self.accept()
         else:
             QMessageBox.critical(self, LanguageManager.tr("error"), message)

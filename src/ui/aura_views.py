@@ -11,6 +11,7 @@ Bu modül, Adobe Acrobat'ın yeni nesil arayüz tasarımını AuraPDF için sağ
 7. AuraCommandPaletteDialog: Ctrl+K hızlı araç/komut arama paleti.
 """
 
+import ntpath
 import os
 import json
 import tempfile
@@ -38,6 +39,7 @@ from src.ui.dialog_theme import apply_dialog_theme
 from src.ui.ui_style import STYLE_THEME_COLORS
 from src.core.platform.fonts import ui_font_family
 from src.core.platform.keys import shortcut_label
+from src.core.platform.shell import open_path, reveal_in_file_manager
 
 # Global önbellek: son açılan PDF dosyalarının metaverilerini (mtime -> sayfa sayısı, boyut) saklar
 _RECENT_FILE_INFO_CACHE: Dict[str, Any] = {}
@@ -5119,9 +5121,7 @@ class RecentFileRowWidget(QFrame):
         elif action == act_fav:
             self._on_fav_clicked()
         elif action == act_folder:
-            if os.path.exists(self.file_path):
-                import subprocess
-                subprocess.Popen(f'explorer /select,"{os.path.abspath(self.file_path)}"')
+            reveal_in_file_manager(self.file_path)
         elif action == act_remove:
             self.removeRequested.emit(self.file_path)
 
@@ -11159,11 +11159,12 @@ class AuraRightSidebar(QWidget):
         try:
             content = tab_doc.doc.embfile_get(name)
             temp_dir = tempfile.gettempdir()
-            safe_name = os.path.basename(name)
+            safe_name = ntpath.basename(name.replace('/', '\\')) or 'attachment'
             out_path = os.path.join(temp_dir, safe_name)
             with open(out_path, "wb") as f:
                 f.write(content)
-            os.startfile(out_path)
+            if not open_path(out_path):
+                raise OSError(out_path)
         except Exception as e:
             QMessageBox.warning(self, LanguageManager.tr("error"), f"{e}")
 
@@ -11175,7 +11176,7 @@ class AuraRightSidebar(QWidget):
             return
         try:
             content = tab_doc.doc.embfile_get(name)
-            safe_name = os.path.basename(name)
+            safe_name = ntpath.basename(name.replace('/', '\\')) or 'attachment'
             out_path, _ = QFileDialog.getSaveFileName(self, LanguageManager.tr("sidebar_save_attachment"), safe_name)
             if out_path:
                 with open(out_path, "wb") as f:
