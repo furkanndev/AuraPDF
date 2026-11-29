@@ -246,6 +246,20 @@ def _silence_system_sounds():
         pass
 
 
+def prepare_quit(server) -> None:
+    """Uygulama kapanırken: önce yerel sunucuyu kapat, sonra süren güncelleme denetimlerini bekle.
+
+    Sunucu açık kalırsa bekleme sırasında çift tıklanan bir PDF kapanan örneğe gönderilip kaybolur;
+    kapalıysa yeni tıklama yeni bir örnek başlatır."""
+    if server is not None:
+        try:
+            server.close()
+        except RuntimeError:
+            pass
+    from src.core import updater
+    updater.wait_for_active_checkers()
+
+
 def parse_wheel_args(args):
     """`--wheel <eylem> <dosya...>` bayrağını ayırır. Döner: (eylem veya None, kalan argümanlar)."""
     args = list(args)
@@ -493,8 +507,7 @@ def main():
             server.newConnection.connect(handle_client_connection)
             viewer._local_server = server
 
-    from src.core.updater import wait_for_active_checkers
-    app.aboutToQuit.connect(wait_for_active_checkers)
+    app.aboutToQuit.connect(lambda: prepare_quit(server))
 
     sys.exit(app.exec())
 

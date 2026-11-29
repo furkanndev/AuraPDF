@@ -36,5 +36,27 @@ class UpdateCheckerLifetimeTests(unittest.TestCase):
         self.assertNotIn(checker, updater._ACTIVE_CHECKERS)
 
 
+
+class QuitOrderTests(unittest.TestCase):
+    def test_local_server_closed_before_waiting_for_checkers(self):
+        # Kapanırken beklenen sürede çift tıklanan PDF, ölmekte olan örneğe gidip kaybolmamalı:
+        # yerel sunucu beklemeden önce kapatılır, böylece yeni tıklama yeni bir örnek başlatır.
+        import main
+        order = []
+
+        class FakeServer:
+            def close(self):
+                order.append("close")
+
+        orig = updater.wait_for_active_checkers
+        updater.wait_for_active_checkers = lambda *a, **k: order.append("wait")
+        try:
+            main.prepare_quit(FakeServer())
+        finally:
+            updater.wait_for_active_checkers = orig
+        self.assertEqual(order, ["close", "wait"])
+        main.prepare_quit(None)  # sunucu yoksa da çalışmalı
+
+
 if __name__ == "__main__":
     unittest.main()
