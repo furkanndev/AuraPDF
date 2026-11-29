@@ -1,0 +1,30 @@
+AuraPDF - İlk Açılış
+====================
+
+1. AuraPDF.app simgesini yandaki Applications (Uygulamalar) klasörüne sürükleyin.
+2. Applications klasöründen AuraPDF'i açın.
+3. macOS "AuraPDF açılamadı" / "Apple doğrulayamadı" uyarısı gösterirse "Bitti"ye tıklayın.
+4. Sistem Ayarları > Gizlilik ve Güvenlik bölümünü açın, aşağı kaydırın ve AuraPDF için
+   "Yine de Aç" düğmesine tıklayın. Parolanızı girip "Aç"ı seçin.
+
+Bu adım yalnızca ilk açılışta gerekir. AuraPDF şu an Apple tarafından onaylanmış
+(notarize edilmiş) bir geliştirici imzası taşımadığı için macOS bu onayı sizden ister.
+
+Sürükle-bırak tekerleği: Finder'da veya masaüstünde bir PDF'i Option + Command (⌥⌘)
+basılıyken sürükleyin. Herhangi bir sistem izni gerekmez.
+
+
+AuraPDF - First Launch
+======================
+
+1. Drag the AuraPDF.app icon onto the Applications folder next to it.
+2. Open AuraPDF from the Applications folder.
+3. If macOS says "AuraPDF can't be opened" / "Apple could not verify", click "Done".
+4. Open System Settings > Privacy & Security, scroll down and click "Open Anyway"
+   for AuraPDF. Enter your password and choose "Open".
+
+This step is only needed the first time. macOS asks for it because AuraPDF does not
+yet carry an Apple-notarized developer signature.
+
+Drag-and-drop wheel: drag a PDF in Finder or on the desktop while holding
+Option + Command (⌥⌘). No system permission is required.

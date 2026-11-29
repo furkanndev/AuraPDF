@@ -127,7 +127,49 @@ def get_setup_target_info() -> tuple[str, str, str]:
 
     return sub_folder, output_filename, version_str
 
+def pyinstaller_data_arg(src: str, dest: str) -> str:
+    """PyInstaller --add-data değeri; ayırıcı platforma göre (Windows ';', macOS ':')."""
+    return f"{src}{os.pathsep}{dest}"
+
+
+# İki platformda da aynı olan PyInstaller bağımlılık argümanları
+COMMON_PYINSTALLER_ARGS = [
+    "--collect-submodules", "src",
+    "--collect-all", "pdf2docx",
+    "--collect-all", "docx",
+    "--collect-all", "pymupdf",
+    "--collect-all", "pptx",
+    "--collect-all", "openpyxl",
+    "--collect-all", "rapidocr_onnxruntime",
+    "--collect-all", "onnxruntime",
+    "--hidden-import", "PyQt6",
+    "--hidden-import", "PyQt6.QtCore",
+    "--hidden-import", "PyQt6.QtGui",
+    "--hidden-import", "PyQt6.QtWidgets",
+    "--hidden-import", "PyQt6.QtNetwork",
+    "--hidden-import", "PyQt6.QtPrintSupport",
+    "--hidden-import", "PyQt6.QtMultimedia",
+    "--hidden-import", "PyQt6.QtMultimediaWidgets",
+    "--hidden-import", "PyQt6.QtTextToSpeech",
+    "--hidden-import", "pdf2docx",
+    "--hidden-import", "docx",
+    "--hidden-import", "pptx",
+    "--hidden-import", "openpyxl",
+    "--hidden-import", "fitz",
+    "--hidden-import", "rapidocr_onnxruntime",
+    "--hidden-import", "onnxruntime",
+]
+
+
 def build(skip_pyinstaller: bool = False):
+    """Platforma göre kurulum paketi üretir: Windows'ta Setup.exe, macOS'ta .dmg."""
+    if sys.platform == "darwin":
+        build_macos(skip_pyinstaller=skip_pyinstaller)
+    else:
+        build_windows(skip_pyinstaller=skip_pyinstaller)
+
+
+def build_windows(skip_pyinstaller: bool = False):
     branch_name = get_current_git_branch()
     sub_folder, output_filename, version_str = get_setup_target_info()
     target_kurulum_dir = os.path.join(KURULUM_DIR, sub_folder)
@@ -154,33 +196,10 @@ def build(skip_pyinstaller: bool = False):
             f"--workpath={BUILD_DIR}",
             # Kaynak kod (.py ve __pycache__) veri olarak kopyalanmaz; modüller PyInstaller
             # tarafından derlenir. Yalnızca çalışma anında okunan dosyalar eklenir.
-            f"--add-data={os.path.join(BASE_DIR, 'src', 'assets')};src/assets",
-            f"--add-data={stage_runtime_assets()};assets",
-            "--collect-submodules", "src",
-            f"--add-data={ICON_PATH};.",
-            "--collect-all", "pdf2docx",
-            "--collect-all", "docx",
-            "--collect-all", "pymupdf",
-            "--collect-all", "pptx",
-            "--collect-all", "openpyxl",
-            "--collect-all", "rapidocr_onnxruntime",
-            "--collect-all", "onnxruntime",
-            "--hidden-import", "PyQt6",
-            "--hidden-import", "PyQt6.QtCore",
-            "--hidden-import", "PyQt6.QtGui",
-            "--hidden-import", "PyQt6.QtWidgets",
-            "--hidden-import", "PyQt6.QtNetwork",
-            "--hidden-import", "PyQt6.QtPrintSupport",
-            "--hidden-import", "PyQt6.QtMultimedia",
-            "--hidden-import", "PyQt6.QtMultimediaWidgets",
-            "--hidden-import", "PyQt6.QtTextToSpeech",
-            "--hidden-import", "pdf2docx",
-            "--hidden-import", "docx",
-            "--hidden-import", "pptx",
-            "--hidden-import", "openpyxl",
-            "--hidden-import", "fitz",
-            "--hidden-import", "rapidocr_onnxruntime",
-            "--hidden-import", "onnxruntime",
+            f"--add-data={pyinstaller_data_arg(os.path.join(BASE_DIR, 'src', 'assets'), 'src/assets')}",
+            f"--add-data={pyinstaller_data_arg(stage_runtime_assets(), 'assets')}",
+            f"--add-data={pyinstaller_data_arg(ICON_PATH, '.')}",
+            *COMMON_PYINSTALLER_ARGS,
             MAIN_SCRIPT
         ]
 
@@ -264,6 +283,168 @@ def build(skip_pyinstaller: bool = False):
     print(f"[BASARILI] {os.path.basename(setup_src)} basariyla olusturuldu! ({size_mb:.2f} MB)")
     print(f"Hedef Kurulum Dosyasi: {setup_src}")
     print("=" * 60)
+
+# =============================================================================== macOS
+MAC_BUNDLE_ID = "com.aurapdf.pro"
+MAC_ICON_PATH = os.path.join(BASE_DIR, "assets", "app_icon.icns")
+MAC_ICON_SOURCE = os.path.join(BASE_DIR, "assets", "app_icon_1024.png")
+MAC_FIRST_LAUNCH = os.path.join(BASE_DIR, "assets", "mac", "first_launch_tr_en.txt")
+MAC_MIN_FALLBACK = "14.0"
+
+
+def parse_minos(otool_text: str):
+    """`otool -l` çıktısındaki LC_BUILD_VERSION komutunun asgari macOS sürümünü döner."""
+    m = re.search(r"cmd LC_BUILD_VERSION.*?minos\s+([\d.]+)", otool_text, re.S)
+    return m.group(1) if m else None
+
+
+def qt_min_macos() -> str:
+    """Paketlenen Qt'nin desteklediği en düşük macOS sürümü (uygulamanın asgari sürümü de budur)."""
+    try:
+        import PyQt6
+        root = os.path.join(os.path.dirname(PyQt6.__file__), "Qt6", "lib", "QtCore.framework")
+        for dp, _dns, fs in os.walk(root):
+            if "QtCore" in fs and not os.path.islink(os.path.join(dp, "QtCore")):
+                out = subprocess.run(["otool", "-l", os.path.join(dp, "QtCore")],
+                                     capture_output=True, text=True).stdout
+                return parse_minos(out) or MAC_MIN_FALLBACK
+    except Exception:
+        pass
+    return MAC_MIN_FALLBACK
+
+
+def numeric_version() -> str:
+    digits = re.findall(r"\d+(?:\.\d+)*", str(CURRENT_VERSION))
+    return digits[0] if digits else "0"
+
+
+def mac_info_plist_overrides(version: str, min_macos: str) -> dict:
+    return {
+        "CFBundleIdentifier": MAC_BUNDLE_ID,
+        "CFBundleName": "AuraPDF",
+        "CFBundleDisplayName": "AuraPDF",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": version,
+        "NSHighResolutionCapable": True,
+        "LSMinimumSystemVersion": min_macos,
+        "LSApplicationCategoryType": "public.app-category.productivity",
+        "CFBundleDocumentTypes": [{
+            "CFBundleTypeName": "PDF Document",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["com.adobe.pdf"],
+        }],
+    }
+
+
+def dmg_output_path() -> str:
+    sub_folder, output_filename, _version_str = get_setup_target_info()
+    return os.path.join(KURULUM_DIR, sub_folder, f"{output_filename}.dmg")
+
+
+def ensure_mac_icon() -> str:
+    """assets/app_icon.icns yoksa 1024 px PNG'den sips + iconutil ile üretir."""
+    if os.path.isfile(MAC_ICON_PATH):
+        return MAC_ICON_PATH
+    iconset = os.path.join(BUILD_DIR, "app_icon.iconset")
+    shutil.rmtree(iconset, ignore_errors=True)
+    os.makedirs(iconset)
+    for size in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            px = size * scale
+            name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
+            subprocess.run(["sips", "-z", str(px), str(px), MAC_ICON_SOURCE, "--out",
+                            os.path.join(iconset, name)], check=True, capture_output=True)
+    subprocess.run(["iconutil", "-c", "icns", iconset, "-o", MAC_ICON_PATH], check=True)
+    return MAC_ICON_PATH
+
+
+def mac_sign(app_path: str) -> None:
+    """Uygulamayı imzalar. Varsayılan ad-hoc imza ("-"): Apple Silicon'da çalışmak için zorunludur
+    ama Apple onayı (notarization) yerine geçmez. AURAPDF_MAC_SIGN_IDENTITY ile Developer ID verilebilir."""
+    identity = os.environ.get("AURAPDF_MAC_SIGN_IDENTITY", "").strip() or "-"
+    cmd = ["codesign", "--force", "--deep", "--sign", identity]
+    if identity != "-":
+        cmd += ["--options", "runtime", "--timestamp"]
+    subprocess.run(cmd + [app_path], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app_path], check=True)
+    print(f"[BILGI] Imza: {'ad-hoc' if identity == '-' else identity}")
+
+
+def build_macos(skip_pyinstaller: bool = False):
+    import plistlib
+
+    version = numeric_version()
+    out_dmg = dmg_output_path()
+    app_path = os.path.join(DIST_DIR, "AuraPDF.app")
+    print(f"Aktif Git Dali: {get_current_git_branch() or 'Bilinmiyor'}")
+    print(f"Hedef Kurulum Paketi: {out_dmg}")
+
+    if not skip_pyinstaller or not os.path.isdir(app_path):
+        print("=" * 60)
+        print("1. PyInstaller ile AuraPDF.app derleniyor...")
+        print("=" * 60)
+        cmd = [
+            sys.executable, "-m", "PyInstaller",
+            "--name", "AuraPDF",
+            "--onedir",
+            "--windowed",
+            "--noconfirm",
+            "--clean",
+            "--target-arch", "arm64",
+            "--osx-bundle-identifier", MAC_BUNDLE_ID,
+            f"--icon={ensure_mac_icon()}",
+            f"--distpath={DIST_DIR}",
+            f"--workpath={BUILD_DIR}",
+            f"--specpath={BUILD_DIR}",
+            f"--add-data={pyinstaller_data_arg(os.path.join(BASE_DIR, 'src', 'assets'), 'src/assets')}",
+            f"--add-data={pyinstaller_data_arg(stage_runtime_assets(), 'assets')}",
+            *COMMON_PYINSTALLER_ARGS,
+            "--hidden-import", "Quartz",
+            "--hidden-import", "AppKit",
+            "--hidden-import", "Foundation",
+            "--collect-submodules", "keyring",
+            "--copy-metadata", "keyring",
+            MAIN_SCRIPT,
+        ]
+        res = subprocess.run(cmd, cwd=BASE_DIR)
+        if res.returncode != 0:
+            print("[HATA] PyInstaller derlemesi basarisiz oldu!")
+            sys.exit(res.returncode)
+
+    if not os.path.isdir(app_path):
+        print(f"[HATA] Beklenen uygulama bulunamadi: {app_path}")
+        sys.exit(1)
+
+    print("2. Info.plist guncelleniyor ve imzalaniyor...")
+    plist_path = os.path.join(app_path, "Contents", "Info.plist")
+    with open(plist_path, "rb") as f:
+        info = plistlib.load(f)
+    info.update(mac_info_plist_overrides(version, qt_min_macos()))
+    with open(plist_path, "wb") as f:
+        plistlib.dump(info, f)
+    mac_sign(app_path)
+
+    print("3. DMG olusturuluyor...")
+    stage = os.path.join(BUILD_DIR, "_dmg_stage")
+    shutil.rmtree(stage, ignore_errors=True)
+    os.makedirs(stage)
+    shutil.copytree(app_path, os.path.join(stage, "AuraPDF.app"), symlinks=True)
+    os.symlink("/Applications", os.path.join(stage, "Applications"))
+    if os.path.isfile(MAC_FIRST_LAUNCH):
+        shutil.copy2(MAC_FIRST_LAUNCH, os.path.join(stage, "İlk Açılış - First Launch.txt"))
+    os.makedirs(os.path.dirname(out_dmg), exist_ok=True)
+    tmp_dmg = out_dmg + ".tmp_save.dmg"
+    subprocess.run(["hdiutil", "create", "-volname", "AuraPDF", "-srcfolder", stage,
+                    "-format", "UDZO", "-ov", tmp_dmg], check=True)
+    os.replace(tmp_dmg, out_dmg)
+
+    size_mb = os.path.getsize(out_dmg) / (1024 * 1024)
+    print("\n" + "=" * 60)
+    print(f"[BASARILI] {os.path.basename(out_dmg)} olusturuldu ({size_mb:.2f} MB)")
+    print(f"Hedef: {out_dmg}")
+    print("=" * 60)
+
 
 if __name__ == "__main__":
     skip_py = "--iss-only" in sys.argv or "--no-pyinstaller" in sys.argv
