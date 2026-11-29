@@ -5,14 +5,14 @@
 <h1 align="center">AuraPDF Pro</h1>
 
 <p align="center">
-  A fast, private PDF workspace for Windows.<br>
+  A fast, private PDF workspace for Windows and macOS.<br>
   Read, edit, sign, organize and convert documents on your own machine.
 </p>
 
 <p align="center">
   <a href="https://github.com/furkanndev/AuraPDF/releases/latest"><img src="https://img.shields.io/badge/release-Pro%20v2.3.2-2563eb?style=flat-square" alt="Latest release" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square" alt="Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square" alt="Python 3.10 or later" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20%7C%20macOS%2014.4%2B-0078D6?style=flat-square" alt="Windows 10 and 11, macOS 14.4 or later" />
+  <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square" alt="Python 3.12 or later" />
   <img src="https://img.shields.io/badge/UI-PyQt6-41CD52?style=flat-square" alt="PyQt6" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748b?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -116,11 +116,29 @@ Icons are drawn as vectors, so they stay sharp on scaled displays. Choose from s
 
 ## Installation
 
-Download the latest installer from the [Releases](https://github.com/furkanndev/AuraPDF/releases/latest) page and run it.
+Download the latest release from the [Releases](https://github.com/furkanndev/AuraPDF/releases/latest) page.
+
+### Windows
+
+Run the `.exe` installer.
 
 **Requirements:** 64-bit Windows 10 or 11, with 250 MB of free disk space. 4 GB of RAM is recommended.
 
 > The installer is not code-signed yet, so Windows SmartScreen may show a warning.
+
+### macOS
+
+Open the `.dmg` file and drag **AuraPDF** onto the **Applications** folder.
+
+**Requirements:** a Mac with Apple silicon (M1 or later) and macOS 14.4 or later, with 600 MB of free disk space.
+
+The app is not notarized by Apple yet, so macOS blocks it the first time you open it:
+
+1. Open AuraPDF from the Applications folder and click **Done** on the warning.
+2. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to AuraPDF.
+3. Enter your password and click **Open**. You only need to do this once.
+
+On macOS, shortcuts use the Command key instead of Ctrl (for example `⌘O` instead of `Ctrl+O`). To use the drag-and-drop action wheel, drag a PDF in Finder or on the desktop while holding `⌥⌘` (Option + Command).
 
 ## Keyboard shortcuts
 
@@ -138,13 +156,15 @@ Download the latest installer from the [Releases](https://github.com/furkanndev/
 | `F11` | Full screen |
 | `F1` | Help and shortcuts |
 
-Shortcuts can be changed in Settings.
+On macOS, use `⌘` (Command) wherever the table says `Ctrl`, and `⌥` (Option) for `Alt`. Shortcuts can be changed in Settings.
 
 ## Development
 
 ### Run from source
 
-Requires Python 3.10 or later.
+Requires Python 3.12 or later.
+
+Windows:
 
 ```powershell
 git clone https://github.com/furkanndev/AuraPDF.git
@@ -153,6 +173,16 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python main.py
+```
+
+macOS:
+
+```bash
+git clone https://github.com/furkanndev/AuraPDF.git
+cd AuraPDF
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python main.py
 ```
 
 High-quality local text-to-speech is optional: `pip install -r requirements-tts.txt`
@@ -165,13 +195,23 @@ python -m unittest tests.test_static_guards tests.test_icon_sets
 
 ### Build the installer
 
-Install [Inno Setup 6](https://jrsoftware.org/isinfo.php), then run:
+`build_setup.py` builds the installer for the platform it runs on.
+
+**Windows:** install [Inno Setup 6](https://jrsoftware.org/isinfo.php), then run:
 
 ```powershell
 python build_setup.py
 ```
 
 The installer is written to `Kurulum/Pro/`. Use `python build_setup.py --iss-only` to rebuild only the installer from an existing application build.
+
+**macOS:** with Xcode Command Line Tools installed, run:
+
+```bash
+.venv/bin/python build_setup.py
+```
+
+This builds `dist/AuraPDF.app` for Apple silicon, signs it ad hoc and writes `Kurulum/Pro/AuraPDF_Pro v<version>.dmg`. To sign with a Developer ID instead, set `AURAPDF_MAC_SIGN_IDENTITY` to the signing identity before building.
 
 ### Project structure
 
@@ -196,6 +236,7 @@ AuraPDF/
 | :--- | :--- |
 | `aurapdf_pro_windows` | Pro edition, with the full toolset |
 | `aurapdf-basic-windows` | Basic edition, with core reading, annotation and page tools |
+| `aurapdf_pro_macos` | Pro edition with macOS support, built from the same code as `aurapdf_pro_windows` |
 
 Project rules, including theming, localization and commit conventions, are in [AGENTS.md](AGENTS.md).
 
