@@ -335,6 +335,10 @@ def main():
     install_stylesheet_shaper()
     from PyQt6.QtCore import QSettings
     settings = QSettings("AuraPDF", "PDFViewer")
+    if sys.platform == "darwin":
+        # macOS uygulama menüsündeki Qt öğeleri (Gizle, Hizmetler, Çık) uygulama dilinde görünsün
+        from src.ui.mac_menu import install_qt_translator
+        app._aura_qt_translator = install_qt_translator(app, str(settings.value("language", "tr")))
     try:
         raw_font_size = settings.value("app_font_size", 10)
         saved_font_size = int(raw_font_size) if raw_font_size is not None else 10

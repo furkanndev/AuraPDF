@@ -103,3 +103,19 @@ def test_mac_menu_roles_and_settings_action(qapp, monkeypatch):
     assert QAction.MenuRole.QuitRole in roles
     roles[QAction.MenuRole.PreferencesRole].trigger()
     assert calls == ["settings"]
+
+
+def test_qt_translator_loads_turkish(qapp):
+    from PyQt6.QtCore import QCoreApplication
+    from src.ui.mac_menu import install_qt_translator
+    tr = install_qt_translator(qapp, "tr")
+    try:
+        assert tr is not None
+        assert QCoreApplication.translate("MAC_APPLICATION_MENU", "Quit %1") != "Quit %1"
+    finally:
+        qapp.removeTranslator(tr)
+
+
+def test_qt_translator_missing_language(qapp):
+    from src.ui.mac_menu import install_qt_translator
+    assert install_qt_translator(qapp, "xx") is None
