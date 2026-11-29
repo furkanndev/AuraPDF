@@ -402,6 +402,8 @@ class PlatformFontGuardTests(unittest.TestCase):
     # ui_style.py: Segoe adını yalnızca stil sayfasındaki font-family bildirimini bulmak için arar.
     ALLOWED = {
         os.path.join("src", "core", "platform", "fonts.py"),
+        # font_files.py: macOS'ta olmayan Windows fontlarının (Segoe UI) yerine geçecek dosyayı arar.
+        os.path.join("src", "core", "platform", "font_files.py"),
         os.path.join("src", "ui", "ui_style.py"),
     }
 

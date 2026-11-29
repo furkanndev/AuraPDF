@@ -6922,8 +6922,24 @@ class PDFTabDocument(QWidget):
                 self.main_window.statusBar().showMessage(LanguageManager.tr("direct_edit_success"), 3500)
 
         except Exception as e:
+            # Eski metin silinmiş ama yenisi yazılamamış olabilir: belgeyi düzenleme öncesine geri al
+            self._restore_doc_bytes(old_bytes)
             self.remove_direct_edit_camouflage()
             QMessageBox.critical(self, LanguageManager.tr("error"), f"{LanguageManager.tr('direct_edit_failed')}\n{e}")
+
+    def _restore_doc_bytes(self, data: bytes) -> None:
+        """Belgeyi verilen PDF içeriğine geri döndürür (başarısız doğrudan düzenlemeyi geri sarmak için)."""
+        try:
+            self.doc.close()
+        except Exception:
+            pass
+        self.doc = fitz.open("pdf", data)
+        if hasattr(self, '_page_text_blocks_cache'):
+            self._page_text_blocks_cache.clear()
+        try:
+            self.rerender_visible_pages(force=True)
+        except Exception:
+            pass
 
     def delete_direct_text_block(self, page_idx: int, orig_bbox: fitz.Rect, vector_underline_rect: fitz.Rect = None):
         if not self.doc or page_idx >= len(self.doc):
@@ -6970,6 +6986,7 @@ class PDFTabDocument(QWidget):
             if hasattr(self.main_window, 'statusBar') and self.main_window.statusBar():
                 self.main_window.statusBar().showMessage(LanguageManager.tr("direct_edit_deleted"), 3500)
         except Exception as e:
+            self._restore_doc_bytes(old_bytes)
             self.remove_direct_edit_camouflage()
             QMessageBox.critical(self, LanguageManager.tr("error"), f"{LanguageManager.tr('direct_edit_delete_failed')}\n{e}")
 

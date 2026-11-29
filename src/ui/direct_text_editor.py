@@ -8,6 +8,7 @@ ve biçimlendirme araçlarını açan ve değişiklikleri doğrudan PDF belgesin
 """
 
 import os
+import sys
 from typing import Optional, Dict, Any, List, Tuple
 from PyQt6.QtWidgets import (
     QWidget, QFrame, QHBoxLayout, QLabel, QPushButton,
@@ -40,6 +41,11 @@ def get_unicode_font_path(font_name: str = "Arial", bold: bool = False, italic: 
     }
     if fn_low in ALIAS_MAP:
         fn_low = ALIAS_MAP[fn_low]
+
+    if sys.platform == "darwin":
+        # macOS: %WINDIR%\Fonts yok; sistem/kullanıcı font klasörlerinden Unicode TTF seçilir
+        from src.core.platform.font_files import mac_font_path
+        return mac_font_path(fn_low, bold=bold, italic=italic)
 
     FONT_MAP = {
         "calibri": ("calibri.ttf", "calibrib.ttf", "calibrii.ttf", "calibriz.ttf"),

@@ -7,6 +7,7 @@ sayfa metinlerini optik karakter tanıma (OCR) ile okuma aracı.
 """
 
 import os
+import sys
 import numpy as np
 
 from PyQt6.QtWidgets import (
@@ -529,6 +530,9 @@ class PDFContentEditorDialog(QDialog):
     # ----------------------------------------------------
     @staticmethod
     def _get_unicode_font_path():
+        if sys.platform == "darwin":
+            from src.core.platform.font_files import mac_font_path
+            return mac_font_path("arial") or None
         for fp in [
             r"C:\Windows\Fonts\arial.ttf",
             r"C:\Windows\Fonts\segoeui.ttf",
