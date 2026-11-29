@@ -153,3 +153,4 @@ Bu bölüm, bu projede çalışan tüm yapay zeka araçları (Claude, Codex, Gem
 | `aurapdf-ui-verify` | Arayüz değişikliğini bitirmeden önce |
 
 Skill dosyaları `.claude/skills/<ad>/SKILL.md` altındadır. Skill mekanizması olmayan araçlar bu dosyaları doğrudan okuyup adımlarını izlemelidir.
+| Fiziksel yazdırma, PDF olarak kaydet ile aynı yerleşimi (`compute_sheets` + `build_imposed_pdf`) kullanır: N-up, kitapçık ve poster sayfa düşürmez, özel ölçek uygulanır; yazdırma `PrintJobWorker` (QThread) içinde çalışır; "Özellikler..." panelinde seçilen ayarlar yazdırmada korunur. "Sığdır" tek sayfa yolu önceki çıktıyla birebir aynıdır. | `src/core/print_layout.py`, `src/ui/dialogs/print_dialog.py` | `tests/test_print_layout.py` |

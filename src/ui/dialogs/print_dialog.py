@@ -10,15 +10,19 @@ import pymupdf as fitz
 from PyQt6.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
     QPushButton, QRadioButton, QButtonGroup, QLineEdit, QComboBox,
-    QCheckBox, QStackedWidget, QMessageBox, QFileDialog, QSizePolicy, QFrame
+    QCheckBox, QStackedWidget, QMessageBox, QFileDialog, QSizePolicy, QFrame,
+    QProgressBar
 )
 from PyQt6.QtGui import (
     QPainter, QImage, QColor, QPen, QPageSize, QPageLayout
 )
-from PyQt6.QtCore import Qt, QRectF, QPointF, QTimer, pyqtSignal
-from PyQt6.QtPrintSupport import QPrinter, QPrinterInfo, QPrintDialog
+from PyQt6.QtCore import Qt, QRectF, QPointF, QSizeF, QTimer, QThread, pyqtSignal
+from PyQt6.QtPrintSupport import QPrinter, QPrinterInfo, QPrintDialog, QAbstractPrintDialog
 
 from src.core.i18n import LanguageManager
+from src.core.print_layout import (
+    PrintLayoutOptions, compute_sheets, build_imposed_pdf, page_sizes_of
+)
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import (
     apply_dialog_theme, get_theme_palette
@@ -518,6 +522,17 @@ class AuraPrintDialog(QDialog):
         # Hesaplanan yapraklar ve önizleme dizini
         self.calculated_sheets: List[List[int]] = []
         self.current_sheet_idx: int = 0
+        try:
+            self._page_sizes = page_sizes_of(self.doc) if self.doc else []
+        except Exception:
+            self._page_sizes = []
+
+        # Yazdırma işi ve yerel yazıcı panelinden gelen ayarlar
+        self._print_worker: Optional["PrintJobWorker"] = None
+        self._native_printer: Optional[QPrinter] = None
+        self._native_printer_name: Optional[str] = None
+        self._native_page_size: Optional[QPageSize] = None
+        self._native_paper_key: Optional[str] = None
 
         self.setWindowTitle(LanguageManager.tr("print_dialog_title"))
         self.resize(920, 700)
@@ -974,6 +989,16 @@ class AuraPrintDialog(QDialog):
         bottom_layout.setSpacing(10)
         bottom_layout.addStretch()
 
+        self.lbl_print_progress = QLabel("")
+        self.lbl_print_progress.setProperty("class", "muted")
+        self.lbl_print_progress.setVisible(False)
+        self.progress_print = QProgressBar()
+        self.progress_print.setTextVisible(False)
+        self.progress_print.setFixedWidth(180)
+        self.progress_print.setVisible(False)
+        bottom_layout.insertWidget(0, self.lbl_print_progress)
+        bottom_layout.insertWidget(1, self.progress_print)
+
         self.btn_cancel = QPushButton(LanguageManager.tr("print_btn_cancel"))
         self.btn_cancel.setObjectName("CancelBtn")
         self.btn_cancel.setMinimumWidth(88)
@@ -1045,6 +1070,8 @@ class AuraPrintDialog(QDialog):
 
         # Kağıt, Kopya, Gri Tonlama, İki Taraflı
         self.cmb_paper.currentIndexChanged.connect(self._schedule_preview_update)
+        self.cmb_booklet_subset.currentIndexChanged.connect(self._schedule_preview_update)
+        self.cmb_binding.currentIndexChanged.connect(self._schedule_preview_update)
         self.chk_grayscale.toggled.connect(self._schedule_preview_update)
         self.spn_copies.valueChanged.connect(self._schedule_preview_update)
 
@@ -1070,6 +1097,11 @@ class AuraPrintDialog(QDialog):
 
     def _on_printer_changed(self, index: int):
         data = self.cmb_printer.currentData()
+        if data != getattr(self, "_native_printer_name", None):
+            self._native_printer = None
+            self._native_printer_name = None
+            self._native_page_size = None
+            self._native_paper_key = None
         if data == "save_pdf":
             self.btn_run.setText(LanguageManager.tr("print_btn_save_pdf"))
             self.btn_properties.setEnabled(False)
@@ -1083,12 +1115,67 @@ class AuraPrintDialog(QDialog):
             self.lbl_printer_status.setText(status)
 
     def _open_printer_properties(self):
+        """Sistem yazdırma panelini açar; onaylanırsa seçilen ayarlar yazdırmada kullanılır."""
         p_name = self.cmb_printer.currentData()
-        if p_name and p_name != "save_pdf":
-            printer_info = QPrinterInfo.printerInfo(p_name)
-            printer = QPrinter(printer_info, QPrinter.PrinterMode.HighResolution)
-            dlg = QPrintDialog(printer, self)
-            dlg.exec()
+        if not p_name or p_name == "save_pdf":
+            return
+        if self._native_printer is not None and self._native_printer_name == p_name:
+            printer = self._native_printer
+        else:
+            printer = QPrinter(QPrinterInfo.printerInfo(p_name), QPrinter.PrinterMode.HighResolution)
+        self._apply_controls_to_printer(printer, keep_native_paper=False)
+        dlg = QPrintDialog(printer, self)
+        # Sayfa aralığı bu diyalogda seçilir; panelde yalnızca yazıcı ayarları kalsın.
+        for opt in (QAbstractPrintDialog.PrintDialogOption.PrintSelection,
+                    QAbstractPrintDialog.PrintDialogOption.PrintPageRange,
+                    QAbstractPrintDialog.PrintDialogOption.PrintCurrentPage,
+                    QAbstractPrintDialog.PrintDialogOption.PrintToFile):
+            dlg.setOption(opt, False)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        chosen = printer.printerName() or p_name
+        if chosen != p_name:
+            idx = self.cmb_printer.findData(chosen)
+            if idx >= 0:
+                self._native_printer_name = chosen  # değişiklikte ayarlar silinmesin
+                self.cmb_printer.setCurrentIndex(idx)
+        self._native_printer = printer
+        self._native_printer_name = chosen
+        self._sync_controls_from_printer(printer)
+
+    def _sync_controls_from_printer(self, printer: QPrinter):
+        """Yerel panelde seçilen kopya, harmanlama, çift taraf, renk, yön ve kağıdı forma yansıtır."""
+        try:
+            self.spn_copies.setValue(max(1, printer.copyCount()))
+            self.chk_collate.setChecked(printer.collateCopies())
+            duplex = printer.duplex()
+            dup_key = {QPrinter.DuplexMode.DuplexLongSide: "long",
+                       QPrinter.DuplexMode.DuplexShortSide: "short"}.get(duplex, "off")
+            idx = self.cmb_twosided.findData(dup_key)
+            if idx >= 0:
+                self.cmb_twosided.setCurrentIndex(idx)
+            self.chk_grayscale.setChecked(printer.colorMode() == QPrinter.ColorMode.GrayScale)
+            layout = printer.pageLayout()
+            if layout.orientation() == QPageLayout.Orientation.Landscape:
+                self.rb_orient_land.setChecked(True)
+            else:
+                self.rb_orient_port.setChecked(True)
+            page_size = layout.pageSize()
+            size_id = page_size.id()
+            match = next((k for k, v in PAPER_SIZES.items()
+                          if k != "auto" and v["page_size_id"] == size_id), None)
+            if match:
+                idx = self.cmb_paper.findData(match)
+                if idx >= 0:
+                    self.cmb_paper.setCurrentIndex(idx)
+                self._native_page_size = None
+            else:
+                # Listede olmayan kağıt (ör. Executive): kullanıcı kağıdı değiştirmedikçe korunur
+                self._native_page_size = QPageSize(page_size)
+            self._native_paper_key = self.cmb_paper.currentData()
+        except Exception:
+            pass
+        self._schedule_preview_update()
 
     def _on_page_selection_changed(self):
         is_range = self.rb_pages_range.isChecked()
@@ -1163,12 +1250,11 @@ class AuraPrintDialog(QDialog):
                 sheets.append(target_pages[i:i + n])
             return sheets
 
-        # Booklet (Kitapçık)
+        # Booklet (Kitapçık): yazdırılan sırayla aynı (boş sayfa = -1)
         if tab_idx == 3:
-            sheets = []
-            for i in range(0, len(target_pages), 2):
-                sheets.append(target_pages[i:i + 2])
-            return sheets
+            opts = self._layout_options()
+            return [[-1 if p is None else p for p in sheet.pages()]
+                    for sheet in compute_sheets(self._page_sizes, target_pages, opts)]
 
         # Standard (1 sayfa = 1 yaprak)
         return [[p] for p in target_pages]
@@ -1195,10 +1281,16 @@ class AuraPrintDialog(QDialog):
         paper_info = PAPER_SIZES.get(paper_key, PAPER_SIZES["letter"])
 
         # Yön
-        if self.rb_orient_land.isChecked():
+        if self.sizing_tabs.current_index == 3:
+            # Kitapçık: yan yana ciltte yatay, "uzun" ciltte dikey yaprak
+            is_landscape = not str(self.cmb_binding.currentData() or "").endswith("_tall")
+        elif self.rb_orient_land.isChecked():
             is_landscape = True
         elif self.rb_orient_port.isChecked():
             is_landscape = False
+        elif self.sizing_tabs.current_index == 2:
+            # Otomatik: N-up düzeni 2 ve 6 sayfada yatay kağıt kullanır
+            is_landscape = (self.cmb_pages_per_sheet.currentData() or 2) in (2, 6)
         else:
             # Otomatik
             sheet_pages = self.calculated_sheets[self.current_sheet_idx] if self.calculated_sheets else [0]
@@ -1265,7 +1357,39 @@ class AuraPrintDialog(QDialog):
     # ==============================================================
     # YAZDIRMA & PDF OLARAK KAYDETME MOTORU
     # ==============================================================
+    def _layout_options(self) -> PrintLayoutOptions:
+        """Formdaki düzen seçeneklerini yerleşim motorunun anlayacağı biçime çevirir."""
+        mode = {1: "poster", 2: "multiple", 3: "booklet"}.get(self.sizing_tabs.current_index, "size")
+        paper_key = self.cmb_paper.currentData() or "letter"
+        info = PAPER_SIZES.get(paper_key, PAPER_SIZES["letter"])
+        paper = None if paper_key == "auto" else (info["w_pt"], info["h_pt"])
+        if self.rb_orient_land.isChecked():
+            orientation = "landscape"
+        elif self.rb_orient_port.isChecked():
+            orientation = "portrait"
+        else:
+            orientation = "auto"
+        sizing = {1: "actual", 2: "shrink", 3: "custom"}.get(self.btn_grp_size.checkedId(), "fit")
+        return PrintLayoutOptions(
+            mode=mode,
+            paper=paper,
+            orientation=orientation,
+            sizing=sizing,
+            custom_scale=float(self.spn_custom_scale.value()),
+            pages_per_sheet=self.cmb_pages_per_sheet.currentData() or 2,
+            page_order=self.cmb_page_order.currentData() or "horiz",
+            page_border=self.chk_mult_border.isChecked(),
+            poster_scale=float(self.spn_tile_scale.value()),
+            poster_overlap=float(self.spn_overlap.value()),
+            poster_cut_marks=self.chk_cut_marks.isChecked(),
+            poster_labels=self.chk_poster_labels.isChecked(),
+            booklet_subset=self.cmb_booklet_subset.currentData() or "both",
+            booklet_binding=self.cmb_binding.currentData() or "left",
+        )
+
     def execute_print(self):
+        if self._print_worker is not None:
+            return
         target_pages = self._parse_target_pages()
         if not target_pages:
             QMessageBox.warning(self, LanguageManager.tr("warning"), LanguageManager.tr("print_no_valid_pages"))
@@ -1291,77 +1415,25 @@ class AuraPrintDialog(QDialog):
 
         tmp_save_path = save_path + ".tmp_save"
         try:
-            out_doc = fitz.open()
-            tab_idx = self.sizing_tabs.current_index
-            paper_key = self.cmb_paper.currentData() or "letter"
-            paper_info = PAPER_SIZES.get(paper_key, PAPER_SIZES["letter"])
-
-            is_grayscale = self.chk_grayscale.isChecked()
             include_markups = (self.cmb_comments.currentData() == "doc_markups")
-
-            # Çoklu (Multiple) N-up Düzeni
-            if tab_idx == 2:
-                n = self.cmb_pages_per_sheet.currentData() or 2
-                border = self.chk_mult_border.isChecked()
-
-                pw = paper_info["w_pt"] if paper_key != "auto" else 595.28
-                ph = paper_info["h_pt"] if paper_key != "auto" else 841.89
-                if self.rb_orient_land.isChecked() or (self.rb_orient_auto.isChecked() and n in [2, 6]):
-                    pw, ph = max(pw, ph), min(pw, ph)
-
-                cols, rows = (2, 1) if n == 2 else ((2, 2) if n == 4 else (3, 2))
-                pad = 12.0
-                cell_w = (pw - pad * (cols + 1)) / cols
-                cell_h = (ph - pad * (rows + 1)) / rows
-
-                for i in range(0, len(target_pages), n):
-                    sub_pages = target_pages[i:i + n]
-                    new_p = out_doc.new_page(width=pw, height=ph)
-
-                    for cell_idx, p_idx in enumerate(sub_pages):
-                        c = cell_idx % cols
-                        r = cell_idx // cols
-                        cx = pad + c * (cell_w + pad)
-                        cy = pad + r * (cell_h + pad)
-                        target_rect = fitz.Rect(cx, cy, cx + cell_w, cy + cell_h)
-
-                        new_p.show_pdf_page(target_rect, self.source_doc, p_idx, keep_proportion=True)
-                        if border:
-                            new_p.draw_rect(target_rect, color=(0.6, 0.6, 0.6), width=0.8)
-
-            # Standart Sayfa Yerleşimi
+            opts = self._layout_options()
+            sheets = compute_sheets(self._page_sizes, target_pages, opts)
+            if opts.mode == "size":
+                # Bir sayfa = bir yaprak: çizimler aşağıda sayfa sayfa aktarılır
+                out_doc = build_imposed_pdf(self.source_doc, sheets)
             else:
-                for p_idx in target_pages:
-                    src_page = self.doc[p_idx]
-                    if paper_key == "auto":
-                        pw = src_page.rect.width
-                        ph = src_page.rect.height
-                    else:
-                        pw = paper_info["w_pt"]
-                        ph = paper_info["h_pt"]
-
-                    if self.rb_orient_land.isChecked():
-                        pw, ph = max(pw, ph), min(pw, ph)
-                    elif self.rb_orient_port.isChecked():
-                        pw, ph = min(pw, ph), max(pw, ph)
-
-                    new_p = out_doc.new_page(width=pw, height=ph)
-
-                    # Sayfa Yerleşimi
-                    sizing_idx = self.btn_grp_size.checkedId()
-                    if sizing_idx == 1:   # Actual size
-                        draw_rect = fitz.Rect(0, 0, src_page.rect.width, src_page.rect.height)
-                        draw_rect = draw_rect + fitz.Point((pw - src_page.rect.width) / 2, (ph - src_page.rect.height) / 2)
-                    elif sizing_idx == 3: # Custom scale
-                        factor = self.spn_custom_scale.value() / 100.0
-                        dw = src_page.rect.width * factor
-                        dh = src_page.rect.height * factor
-                        draw_rect = fitz.Rect((pw - dw) / 2, (ph - dh) / 2, (pw + dw) / 2, (ph + dh) / 2)
-                    else:                 # Fit (Varsayılan)
-                        margin_rect = fitz.Rect(10, 10, pw - 10, ph - 10)
-                        draw_rect = margin_rect
-
-                    new_p.show_pdf_page(draw_rect, self.source_doc, p_idx, keep_proportion=True)
+                # Yaprak başına birden çok sayfa/parça: çizimler ve açıklamalar önceden içeriğe gömülür
+                src = self.source_doc
+                if include_markups:
+                    src = fitz.open(stream=self.doc.tobytes(), filetype="pdf")
+                    try:
+                        src.bake()
+                    except Exception:
+                        pass
+                out_doc = build_imposed_pdf(src, sheets)
+                if src is not self.source_doc:
+                    src.close()
+                include_markups = False
 
             # Çizimleri ve Notları Aktar (Gerekliyse)
             if include_markups and hasattr(self.tab_doc, 'export_drawings_to_pdf'):
@@ -1389,81 +1461,248 @@ class AuraPrintDialog(QDialog):
                     pass
             QMessageBox.critical(self, LanguageManager.tr("error"), LanguageManager.tr("print_failed", error=str(e)))
 
-    def _execute_physical_print(self, target_pages: List[int], printer_name: str):
-        try:
-            printer_info = QPrinterInfo.printerInfo(printer_name)
-            printer = QPrinter(printer_info, QPrinter.PrinterMode.HighResolution)
-
-            # Kağıt Boyutu
-            paper_key = self.cmb_paper.currentData() or "letter"
-            paper_info = PAPER_SIZES.get(paper_key, PAPER_SIZES["letter"])
+    def _apply_controls_to_printer(self, printer: QPrinter, keep_native_paper: bool = True):
+        """Formdaki kağıt, yön, kopya, çift taraf ve renk seçimlerini yazıcıya uygular."""
+        # Kağıt Boyutu
+        paper_key = self.cmb_paper.currentData() or "letter"
+        paper_info = PAPER_SIZES.get(paper_key, PAPER_SIZES["letter"])
+        if (keep_native_paper and self._native_page_size is not None
+                and paper_key == self._native_paper_key):
+            printer.setPageSize(self._native_page_size)
+        else:
             printer.setPageSize(QPageSize(paper_info["page_size_id"]))
 
-            # Yön
-            if self.rb_orient_land.isChecked():
-                printer.setPageOrientation(QPageLayout.Orientation.Landscape)
+        # Yön
+        if self.rb_orient_land.isChecked():
+            printer.setPageOrientation(QPageLayout.Orientation.Landscape)
+        else:
+            printer.setPageOrientation(QPageLayout.Orientation.Portrait)
+
+        # Kopya ve Harmanlama
+        printer.setCopyCount(self.spn_copies.value())
+        printer.setCollateCopies(self.chk_collate.isChecked())
+
+        # İki Taraflı (Duplex)
+        two_sided = self.cmb_twosided.currentData()
+        if two_sided == "long":
+            printer.setDuplex(QPrinter.DuplexMode.DuplexLongSide)
+        elif two_sided == "short":
+            printer.setDuplex(QPrinter.DuplexMode.DuplexShortSide)
+        else:
+            printer.setDuplex(QPrinter.DuplexMode.DuplexNone)
+
+        # Gri Tonlama
+        if self.chk_grayscale.isChecked():
+            printer.setColorMode(QPrinter.ColorMode.GrayScale)
+        else:
+            printer.setColorMode(QPrinter.ColorMode.Color)
+
+    def _execute_physical_print(self, target_pages: List[int], printer_name: str):
+        try:
+            if self._native_printer is not None and self._native_printer_name == printer_name:
+                printer = self._native_printer  # yerel paneldeki sürücü ayarları korunur
             else:
-                printer.setPageOrientation(QPageLayout.Orientation.Portrait)
+                printer_info = QPrinterInfo.printerInfo(printer_name)
+                printer = QPrinter(printer_info, QPrinter.PrinterMode.HighResolution)
+            self._apply_controls_to_printer(printer)
 
-            # Kopya ve Harmanlama
-            printer.setCopyCount(self.spn_copies.value())
-            printer.setCollateCopies(self.chk_collate.isChecked())
+            opts = self._layout_options()
+            # "Sığdır" tek sayfa yolu önceki çıktıyla birebir aynı kalır: her sayfa yazdırılabilir alana sığdırılır.
+            direct = (opts.mode == "size" and opts.sizing == "fit")
+            sheets = [] if direct else compute_sheets(self._page_sizes, target_pages, opts)
+            if not direct:
+                if not sheets:
+                    raise RuntimeError(LanguageManager.tr("print_no_valid_pages"))
+                first = sheets[0]
+                if opts.paper is None:
+                    printer.setPageSize(QPageSize(QSizeF(min(first.width, first.height),
+                                                         max(first.width, first.height)),
+                                                  QPageSize.Unit.Point))
+                printer.setPageOrientation(QPageLayout.Orientation.Landscape if first.width > first.height
+                                           else QPageLayout.Orientation.Portrait)
+                printer.setFullPage(True)  # yaprak koordinatları kağıdın köşesinden başlar
 
-            # İki Taraflı (Duplex)
-            two_sided = self.cmb_twosided.currentData()
-            if two_sided == "long":
-                printer.setDuplex(QPrinter.DuplexMode.DuplexLongSide)
-            elif two_sided == "short":
-                printer.setDuplex(QPrinter.DuplexMode.DuplexShortSide)
-            else:
-                printer.setDuplex(QPrinter.DuplexMode.DuplexNone)
-
-            # Gri Tonlama
-            if self.chk_grayscale.isChecked():
-                printer.setColorMode(QPrinter.ColorMode.GrayScale)
-            else:
-                printer.setColorMode(QPrinter.ColorMode.Color)
-
-            painter = QPainter(printer)
-            page_rect = printer.pageLayout().paintRectPixels(printer.resolution())
-
-            sheets = self._calculate_sheets(target_pages)
-            for s_idx, p_list in enumerate(sheets):
-                if s_idx > 0:
-                    printer.newPage()
-
-                first_p = p_list[0]
-                page = self.doc[first_p]
-                pix = page.get_pixmap(matrix=fitz.Matrix(2.5, 2.5), alpha=False)
-                qimg = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888)
-                if self.chk_grayscale.isChecked():
-                    qimg = qimg.convertToFormat(QImage.Format.Format_Grayscale8)
-
-                scaled_size = qimg.size().scaled(int(page_rect.width()), int(page_rect.height()), Qt.AspectRatioMode.KeepAspectRatio)
-                tx = int(page_rect.left() + (page_rect.width() - scaled_size.width()) / 2)
-                ty = int(page_rect.top() + (page_rect.height() - scaled_size.height()) / 2)
-                painter.drawImage(QRectF(tx, ty, scaled_size.width(), scaled_size.height()), qimg)
-
-            painter.end()
-            QMessageBox.information(self, LanguageManager.tr("success"), LanguageManager.tr("print_success"))
-            self.accept()
-
+            # PyMuPDF belgesi iş parçacıkları arasında paylaşılmaz: iş kendi kopyasıyla çalışır.
+            pdf_bytes = self.doc.tobytes()
+            dpi = max(72, min(int(printer.resolution() or 300), 300))
+            worker = PrintJobWorker(printer, pdf_bytes, target_pages, sheets, direct,
+                                    self.chk_grayscale.isChecked(), dpi, self)
         except Exception as e:
             QMessageBox.critical(self, LanguageManager.tr("error"), LanguageManager.tr("print_failed", error=str(e)))
+            return
+
+        self._print_printer = printer
+        self._print_worker = worker
+        worker.progress.connect(self._on_print_progress)
+        worker.finished.connect(self._on_print_thread_finished)
+        self._set_printing_ui(True)
+        worker.start()
+
+    def _set_printing_ui(self, printing: bool):
+        for w in (self.btn_run, self.btn_properties, self.cmb_printer):
+            try:
+                w.setEnabled(not printing)
+            except RuntimeError:
+                pass
+        if not printing:
+            self._on_printer_changed(self.cmb_printer.currentIndex())
+        self.progress_print.setVisible(printing)
+        self.lbl_print_progress.setVisible(printing)
+        if printing:
+            self.progress_print.setRange(0, 0)
+            self.lbl_print_progress.setText(LanguageManager.tr("print_preparing"))
+
+    def _on_print_progress(self, current: int, total: int):
+        self.progress_print.setRange(0, max(1, total))
+        self.progress_print.setValue(current)
+        self.lbl_print_progress.setText(LanguageManager.tr("print_progress_sheet", curr=current, total=total))
+
+    def _on_print_thread_finished(self):
+        """İş parçacığı tamamen bittikten sonra sonucu gösterir (diyalog kapanırken iş çalışır kalmaz)."""
+        worker = self._print_worker
+        if worker is None:
+            return
+        self._print_worker = None
+        try:
+            worker.wait()
+            status, error = worker.status, worker.error
+            worker.deleteLater()
+        except RuntimeError:
+            return
+        try:
+            self._set_printing_ui(False)
+        except RuntimeError:
+            return
+        if status == "done":
+            QMessageBox.information(self, LanguageManager.tr("success"), LanguageManager.tr("print_success"))
+            self.accept()
+        elif status == "failed":
+            QMessageBox.critical(self, LanguageManager.tr("error"), LanguageManager.tr("print_failed", error=error))
+
+    def _stop_print_job(self):
+        worker = self._print_worker
+        if worker is None:
+            return
+        try:
+            worker.abort()
+            worker.wait(5000)
+        except RuntimeError:
+            pass
 
     def closeEvent(self, event):
         try:
             self._preview_timer.stop()
         except Exception:
             pass
+        self._stop_print_job()
         super().closeEvent(event)
 
     def reject(self):
+        if self._print_worker is not None:
+            # Yazdırma sürerken İptal: işi durdur, diyalog açık kalsın
+            try:
+                self._print_worker.abort()
+                self.lbl_print_progress.setText(LanguageManager.tr("print_cancelling"))
+            except RuntimeError:
+                pass
+            return
         try:
             self._preview_timer.stop()
         except Exception:
             pass
         super().reject()
+
+
+class PrintJobWorker(QThread):
+    """Yazdırma yapraklarını arka planda hazırlayıp QPrinter'a çizer (arayüz donmaz)."""
+    progress = pyqtSignal(int, int)
+
+    def __init__(self, printer: QPrinter, pdf_bytes: bytes, target_pages: List[int], sheets: list,
+                 direct: bool, grayscale: bool, dpi: int, parent=None):
+        super().__init__(parent)
+        self._printer = printer
+        self._pdf_bytes = pdf_bytes
+        self._pages = list(target_pages)
+        self._sheets = list(sheets)
+        self._direct = direct
+        self._grayscale = grayscale
+        self._dpi = dpi
+        self._aborted = False
+        self.status = "pending"   # pending, done, aborted, failed
+        self.error = ""
+
+    def abort(self):
+        self._aborted = True
+
+    def _cancelled(self) -> bool:
+        return self._aborted or self.isInterruptionRequested()
+
+    def run(self):
+        src = None
+        imposed = None
+        painter = QPainter()
+        try:
+            src = fitz.open(stream=self._pdf_bytes, filetype="pdf")
+            if self._direct:
+                doc, page_list = src, self._pages
+            else:
+                try:
+                    src.bake()  # açıklama ve form alanları show_pdf_page ile kaybolmasın
+                except Exception:
+                    pass
+                imposed = build_imposed_pdf(src, self._sheets)
+                doc, page_list = imposed, list(range(len(imposed)))
+
+            total = len(page_list)
+            if not painter.begin(self._printer):
+                raise RuntimeError(LanguageManager.tr("print_printer_unavailable"))
+            aborted = False
+            for s_idx, pno in enumerate(page_list):
+                if self._cancelled():
+                    self._printer.abort()
+                    aborted = True
+                    break
+                if s_idx > 0:
+                    self._printer.newPage()
+
+                page = doc[pno]
+                if self._direct:
+                    page_rect = self._printer.pageLayout().paintRectPixels(self._printer.resolution())
+                    pix = page.get_pixmap(matrix=fitz.Matrix(2.5, 2.5), alpha=False)
+                    qimg = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888)
+                    if self._grayscale:
+                        qimg = qimg.convertToFormat(QImage.Format.Format_Grayscale8)
+                    scaled_size = qimg.size().scaled(int(page_rect.width()), int(page_rect.height()), Qt.AspectRatioMode.KeepAspectRatio)
+                    tx = int(page_rect.left() + (page_rect.width() - scaled_size.width()) / 2)
+                    ty = int(page_rect.top() + (page_rect.height() - scaled_size.height()) / 2)
+                    painter.drawImage(QRectF(tx, ty, scaled_size.width(), scaled_size.height()), qimg)
+                else:
+                    full = self._printer.pageLayout().fullRectPixels(self._printer.resolution())
+                    zoom = self._dpi / 72.0
+                    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+                    qimg = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888)
+                    if self._grayscale:
+                        qimg = qimg.convertToFormat(QImage.Format.Format_Grayscale8)
+                    painter.drawImage(QRectF(0, 0, full.width(), full.height()), qimg)
+                del pix
+                self.progress.emit(s_idx + 1, total)
+            painter.end()
+            self.status = "aborted" if aborted else "done"
+        except Exception as e:
+            try:
+                if painter.isActive():
+                    painter.end()
+            except Exception:
+                pass
+            self.status = "failed"
+            self.error = str(e)
+        finally:
+            for d in (imposed, src):
+                try:
+                    if d is not None:
+                        d.close()
+                except Exception:
+                    pass
 
 
 # Geriye Dönük Uyumluluk için Takma Ad (Alias)

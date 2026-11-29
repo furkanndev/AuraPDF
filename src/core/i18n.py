@@ -935,6 +935,10 @@ class LanguageManager:
             "print_btn_print": "Yazdır",
             "print_btn_properties": "Özellikler...",
             "print_success": "Yazdırma işlemi başarıyla tamamlandı.",
+            "print_preparing": "Yazdırma hazırlanıyor...",
+            "print_progress_sheet": "Yaprak {curr} / {total} yazdırılıyor",
+            "print_cancelling": "Yazdırma iptal ediliyor...",
+            "print_printer_unavailable": "Yazıcı başlatılamadı.",
 
             # Merge Dialog
             "settings_drag_wheel_lbl": "Sürükle-bırak eylem tekerleği",
@@ -3451,6 +3455,10 @@ class LanguageManager:
             "print_btn_print": "Print",
             "print_btn_properties": "Properties...",
             "print_success": "Print process completed successfully.",
+            "print_preparing": "Preparing print job...",
+            "print_progress_sheet": "Printing sheet {curr} of {total}",
+            "print_cancelling": "Cancelling print job...",
+            "print_printer_unavailable": "The printer could not be started.",
 
             # Merge Dialog
             "settings_drag_wheel_lbl": "Drag-and-drop action wheel",
