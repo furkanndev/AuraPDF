@@ -246,16 +246,19 @@ def _silence_system_sounds():
         pass
 
 
-def prepare_quit(server) -> None:
-    """Uygulama kapanırken: önce yerel sunucuyu kapat, sonra süren güncelleme denetimlerini bekle.
+def prepare_quit(server, thread_wait_ms: int = 3000) -> None:
+    """Uygulama kapanırken: yerel sunucuyu kapat, çalışan iş parçacıklarını durdur, denetimleri bekle.
 
     Sunucu açık kalırsa bekleme sırasında çift tıklanan bir PDF kapanan örneğe gönderilip kaybolur;
-    kapalıysa yeni tıklama yeni bir örnek başlatır."""
+    kapalıysa yeni tıklama yeni bir örnek başlatır. Pencereyle birlikte yok edilen çalışan bir QThread
+    süreci çökerttiği için (AI analizi, sayfa çizimi, dönüştürme) hepsi burada durdurulur."""
     if server is not None:
         try:
             server.close()
         except RuntimeError:
             pass
+    from src.core.thread_shutdown import stop_running_threads
+    stop_running_threads(thread_wait_ms)
     from src.core import updater
     updater.wait_for_active_checkers()
 
