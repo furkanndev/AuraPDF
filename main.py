@@ -207,6 +207,20 @@ def get_pdf_paths_from_args(args) -> list:
 
 def activate_window(window):
     """Pencereyi simge durumundan çıkarır ve tam ekran (maximized) olarak en öne getirir."""
+    if sys.platform == "darwin":
+        # macOS: kullanıcının pencere boyutu ve tam ekran alanı korunur; yalnızca öne getirilir
+        try:
+            if window.isMinimized():
+                window.showNormal()
+            else:
+                window.show()
+            window.raise_()
+            window.activateWindow()
+            from src.core.platform.wheel_input_mac import activate_self
+            activate_self()
+        except Exception:
+            pass
+        return
     try:
         window.setWindowState(
             window.windowState() & ~Qt.WindowState.WindowMinimized | Qt.WindowState.WindowActive | Qt.WindowState.WindowMaximized

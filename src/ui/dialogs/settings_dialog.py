@@ -32,6 +32,7 @@ from src.ui.icon_glyphs import ICON_SETS, get_icon_set, glyph_icon, restore_icon
 from src.ui.icons import AuraIconFactory
 from src.ui.cursors import CursorFactory, CURSOR_PRESETS
 from src.core.platform.fonts import ui_font_family
+from src.core.platform.keys import platform_shortcut_defaults
 
 FLOATING_TOOLBAR_ITEMS_META = {
     "select": ("tb_item_cursor", AuraIconFactory.icon_cursor),
@@ -60,7 +61,7 @@ OLD_TO_FLOATING_KEY_MAP = {
     "btn_insert": "insert",
 }
 
-DEFAULT_SHORTCUTS = {
+DEFAULT_SHORTCUTS = platform_shortcut_defaults({
     "pen": "P",
     "highlighter": "H",
     "eraser": "E",
@@ -74,7 +75,7 @@ DEFAULT_SHORTCUTS = {
     "zoom_out": "Ctrl+-",
     "fit_width": "Ctrl+0",
     "fullscreen": "F11",
-}
+})
 
 
 def get_default_author_info():

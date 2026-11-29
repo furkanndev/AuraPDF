@@ -1565,6 +1565,10 @@ class PDFOrganizePagesDialog(QDialog):
 
         self.shortcut_del = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.list_widget)
         self.shortcut_del.activated.connect(self.delete_selected_page)
+        if sys.platform == "darwin":
+            # Mac klavyesindeki "delete" tuşu Backspace gönderir
+            self.shortcut_backspace = QShortcut(QKeySequence(Qt.Key.Key_Backspace), self.list_widget)
+            self.shortcut_backspace.activated.connect(self.delete_selected_page)
 
         v_side = QVBoxLayout()
         btn_up = QPushButton(LanguageManager.tr("reorder_btn_up"))

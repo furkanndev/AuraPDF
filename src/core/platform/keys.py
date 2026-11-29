@@ -15,7 +15,7 @@ from functools import lru_cache
 _APPLE_ORDER = ("Meta", "Alt", "Shift", "Ctrl")
 MAC_SYMBOLS = {"Ctrl": "⌘", "Alt": "⌥", "Shift": "⇧", "Meta": "⌃"}
 
-_MOD = r"(?:Ctrl|Shift|Alt)"
+_MOD = r"(?:Ctrl|Shift|Alt|Meta)"
 _CHAIN = re.compile(
     r"\b(?P<mods>" + _MOD + r"(?:\s*\+\s*" + _MOD + r"\b)*)\b"
     # Ayırıcı "+" ve ardından gelen tuş (tuş kalır, ayırıcı düşer) ...
@@ -52,3 +52,21 @@ def shortcut_label(text: str) -> str:
     """Kodda yazılı kısayol etiketini ("Ctrl+O", " (Ctrl+Shift+T)") platforma göre gösterir."""
     import sys
     return mac_shortcut_text(text) if sys.platform == "darwin" else text
+
+
+# macOS'ta varsayılan kısayolların Mac karşılıkları (kullanıcının kaydettiği kısayollar korunur)
+_MAC_DEFAULT_OVERRIDES = {
+    "fullscreen": "Ctrl+Meta+F",   # ⌃⌘F; F11 macOS'ta "Masaüstünü Göster"dir
+    "redo": "Ctrl+Shift+Z",        # ⇧⌘Z; Mac standardı
+}
+
+
+def platform_shortcut_defaults(defaults: dict) -> dict:
+    """Varsayılan kısayol sözlüğünün platforma uygun kopyasını döner."""
+    import sys
+    result = dict(defaults)
+    if sys.platform == "darwin":
+        for key, value in _MAC_DEFAULT_OVERRIDES.items():
+            if key in result:
+                result[key] = value
+    return result

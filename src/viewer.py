@@ -40,7 +40,7 @@ from src.ui.aura_views import (
     AuraPinnedQuickToolsBar, AuraSecondaryDocPane
 )
 from src.core.platform.fonts import ui_font_family
-from src.core.platform.keys import shortcut_label
+from src.core.platform.keys import platform_shortcut_defaults, shortcut_label
 
 
 class EditableZoomWidget(QWidget):
@@ -384,7 +384,7 @@ class AuraPDFViewer(QMainWindow):
         self._mouse_shortcuts = []
 
         shortcut_settings = QSettings("AuraPDF", "Shortcuts")
-        defaults = {
+        defaults = platform_shortcut_defaults({
             "pen": "P",
             "highlighter": "H",
             "eraser": "E",
@@ -398,7 +398,7 @@ class AuraPDFViewer(QMainWindow):
             "zoom_out": "Ctrl+-",
             "fit_width": "Ctrl+0",
             "fullscreen": "F11"
-        }
+        })
 
         tool_actions = {
             "pen": lambda: self._activate_tool_if_no_focus('pen'),

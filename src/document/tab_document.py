@@ -8915,8 +8915,26 @@ class PDFTabDocument(QWidget):
                     self.main_window.update_viewport_cursor()
                 return True
             elif event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-                self.zoom_in() if event.angleDelta().y() > 0 else self.zoom_out()
+                # Trackpad küçük olaylar gönderir: 120 birimde bir adım (fare tekerleğinde değişmez)
+                if not hasattr(self, '_zoom_accumulator'):
+                    from src.core.zoom_input import WheelZoomAccumulator
+                    self._zoom_accumulator = WheelZoomAccumulator()
+                momentum = event.phase() == Qt.ScrollPhase.ScrollMomentum
+                steps = self._zoom_accumulator.feed(event.angleDelta().y(), momentum=momentum)
+                for _ in range(abs(steps)):
+                    self.zoom_in() if steps > 0 else self.zoom_out()
                 return True
+
+        # macOS: iki parmakla sıkıştırarak yakınlaştırma
+        if event.type() == QEvent.Type.NativeGesture and \
+                event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
+            if not hasattr(self, '_zoom_accumulator'):
+                from src.core.zoom_input import WheelZoomAccumulator
+                self._zoom_accumulator = WheelZoomAccumulator()
+            steps = self._zoom_accumulator.feed_pinch(event.value())
+            for _ in range(abs(steps)):
+                self.zoom_in() if steps > 0 else self.zoom_out()
+            return True
 
         # Klavyeden Escape tuşu ile bekleyen damga, metin kutusu veya yorum sürüklemeyi iptal et
         if event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
