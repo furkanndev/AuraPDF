@@ -7,6 +7,7 @@ indirebilen thread-tabanlı modül.
 """
 
 import os
+import subprocess
 import sys
 import json
 import re
@@ -200,6 +201,27 @@ class UpdateInfo:
         return f"{mb:.1f} MB"
 
 
+_INSTALLER_EXTENSIONS = {"win32": ".exe", "darwin": ".dmg"}
+
+
+def select_release_asset(assets: list, platform: str) -> Optional[dict]:
+    """Sürümün dosyaları arasından bu platformun kurulum dosyasını seçer (yoksa None)."""
+    ext = _INSTALLER_EXTENSIONS.get(platform)
+    if not ext:
+        return None
+    for asset in assets or []:
+        if str(asset.get("name", "")).lower().endswith(ext):
+            return asset
+    return None
+
+
+def default_installer_name(version: str, platform: str) -> str:
+    """Sürümde dosya adı bulunmazsa kullanılacak indirme adı."""
+    if platform == "darwin":
+        return f"AuraPDF_{version}.dmg"
+    return f"AuraPDF_{version}_Setup.exe"
+
+
 _ACTIVE_CHECKERS: "set[UpdateChecker]" = set()
 
 
@@ -347,23 +369,20 @@ class UpdateChecker(QThread):
             except Exception:
                 pass
 
-        # İndirilebilir kurulum dosyası (.exe) var mı kontrol et
+        # Bu platformun kurulum dosyası (Windows .exe / macOS .dmg) var mı kontrol et
         download_url = None
         asset_name = None
         asset_size = 0
         asset_sha256 = None
-        assets = release_data.get("assets", [])
-        for a in assets:
-            name = a.get("name", "")
-            if name.lower().endswith(".exe"):
-                download_url = a.get("browser_download_url")
-                asset_name = name
-                asset_size = int(a.get("size", 0) or 0)
-                # GitHub, varlıklar için "sha256:<hex>" biçiminde özet yayınlar
-                digest = str(a.get("digest") or "")
-                if digest.lower().startswith("sha256:"):
-                    asset_sha256 = digest.split(":", 1)[1].strip().lower()
-                break
+        a = select_release_asset(release_data.get("assets", []), sys.platform)
+        if a is not None:
+            download_url = a.get("browser_download_url")
+            asset_name = a.get("name", "")
+            asset_size = int(a.get("size", 0) or 0)
+            # GitHub, varlıklar için "sha256:<hex>" biçiminde özet yayınlar
+            digest = str(a.get("digest") or "")
+            if digest.lower().startswith("sha256:"):
+                asset_sha256 = digest.split(":", 1)[1].strip().lower()
         # Yalnızca GitHub'ın kendi indirme alan adlarından gelen HTTPS bağlantılarına izin ver
         if download_url and not _is_trusted_download_url(download_url):
             download_url = None
@@ -496,8 +515,10 @@ def launch_installer(installer_path: str):
             # ShellExecute: kurulum yönetici izni istediğinde UAC penceresini doğru açar.
             # (shell=True ile cmd.exe üzerinden başlatmaya gerek yok.)
             os.startfile(installer_path)
+        elif sys.platform == "darwin":
+            # DMG Finder'da açılır; kullanıcı yeni AuraPDF.app'i Applications'a sürükler.
+            subprocess.Popen(["open", installer_path])
         else:
-            import subprocess
             subprocess.Popen([installer_path])
         from PyQt6.QtWidgets import QApplication
         app = QApplication.instance()

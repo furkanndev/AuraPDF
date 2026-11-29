@@ -5,14 +5,16 @@ Kullanıcıya mevcut ve en son sürümü gösteren, sürüm notlarını
 listeyen ve kurulum dosyasını doğrudan indirip kurabilen modern diyalog.
 """
 
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
+import sys
+
+from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QTextBrowser, QProgressBar, QFrame,
                              QMessageBox, QWidget)
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
 
 from src.core.i18n import LanguageManager
-from src.core.updater import UpdateInfo, UpdateDownloader, launch_installer
+from src.core.updater import UpdateInfo, UpdateDownloader, default_installer_name, launch_installer
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme
 
@@ -183,7 +185,7 @@ class UpdateDialog(QDialog):
         self.lbl_status.show()
         self.lbl_status.setText(LanguageManager.tr("updates_downloading", progress=0, mb="0.0"))
 
-        filename = self.update_info.asset_name or f"AuraPDF_{self.update_info.latest_version}_Setup.exe"
+        filename = self.update_info.asset_name or default_installer_name(self.update_info.latest_version, sys.platform)
         self.downloader = UpdateDownloader(
             self.update_info.download_url,
             filename=filename,
