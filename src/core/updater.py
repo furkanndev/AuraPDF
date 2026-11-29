@@ -200,15 +200,41 @@ class UpdateInfo:
         return f"{mb:.1f} MB"
 
 
+_ACTIVE_CHECKERS: "set[UpdateChecker]" = set()
+
+
+def wait_for_active_checkers(timeout_ms: int = 11000) -> None:
+    """Uygulama kapanırken çalışan denetimlerin bitmesini bekler (yok edilirken çökmesinler).
+
+    Süre, ağ isteklerinin en uzun zaman aşımından (10 sn) biraz fazladır."""
+    for checker in list(_ACTIVE_CHECKERS):
+        try:
+            checker.wait(timeout_ms)
+        except RuntimeError:
+            pass
+
+
 class UpdateChecker(QThread):
     """GitHub API üzerinden yeni sürümü arka planda sorgulayan iş parçacığı."""
     check_finished = pyqtSignal(object)  # UpdateInfo
     check_failed = pyqtSignal(str)
 
     def __init__(self, repo: str = GITHUB_REPO, custom_token: Optional[str] = None, parent=None):
-        super().__init__(parent)
+        # Bilerek ebeveynsiz: denetim sürerken sahibi (ana pencere / ayarlar diyaloğu) kapanırsa
+        # Qt çalışan iş parçacığını yok edip uygulamayı çökertir. Yaşam süresi _ACTIVE_CHECKERS ile
+        # iş bitene kadar korunur; sahibin sinyal bağlantıları sahibiyle birlikte kendiliğinden kopar.
+        super().__init__(None)
         self.repo = repo
         self.custom_token = custom_token
+        self.finished.connect(self._release)
+
+    def start(self, *args, **kwargs):
+        _ACTIVE_CHECKERS.add(self)
+        super().start(*args, **kwargs)
+
+    def _release(self):
+        _ACTIVE_CHECKERS.discard(self)
+        self.deleteLater()
 
     def run(self):
         settings = QSettings("AuraPDF", "PDFViewer")

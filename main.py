@@ -461,6 +461,9 @@ def main():
             server.newConnection.connect(handle_client_connection)
             viewer._local_server = server
 
+    from src.core.updater import wait_for_active_checkers
+    app.aboutToQuit.connect(wait_for_active_checkers)
+
     sys.exit(app.exec())
 
 
