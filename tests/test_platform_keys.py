@@ -37,6 +37,11 @@ def _restore_language():
     ("Alt Sayfa Ekle", "Alt Sayfa Ekle"),
     ("Altyazı", "Altyazı"),
     ("Ctrl+Alt+Shift+K", "⌥⇧⌘K"),
+    ("Alt - Orta (Standart)", "Alt - Orta (Standart)"),
+    ("Alt - Sol", "Alt - Sol"),
+    ("Önceki Görünüme Dön (Alt + Sol Ok)", "Önceki Görünüme Dön (⌥Sol Ok)"),
+    ("Font Büyüt (Ctrl+])", "Font Büyüt (⌘])"),
+    ("Alt+Left", "⌥Left"),
 ])
 def test_mac_shortcut_text(src, expected):
     assert keys.mac_shortcut_text(src) == expected

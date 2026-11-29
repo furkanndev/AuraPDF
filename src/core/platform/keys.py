@@ -19,16 +19,17 @@ _MOD = r"(?:Ctrl|Shift|Alt)"
 _CHAIN = re.compile(
     r"\b(?P<mods>" + _MOD + r"(?:\s*\+\s*" + _MOD + r"\b)*)\b"
     # Ayırıcı "+" ve ardından gelen tuş (tuş kalır, ayırıcı düşer) ...
-    r"(?P<sep>\s*\+\s*(?=[^\s)\]])"
+    r"(?:(?P<sep>\s*\+\s*(?=[^\s)]))"
     # ... veya tek başına "-", "+", "=" tuşundan önceki boşluk ("Ctrl +", "Ctrl -")
-    r"|\s*(?=[-+=](?:[\s)\]]|$)))?"
+    r"|(?P<gap>\s*(?=[-+=](?:[\s)\]]|$))))?"
 )
 
 
 def _replace(match: "re.Match") -> str:
     mods = [m.strip() for m in match.group("mods").split("+")]
     if "Ctrl" not in mods and len(mods) == 1 and match.group("sep") is None:
-        return match.group(0)  # tek başına "Alt"/"Shift" kelimesi: kısayol değil
+        # Tek başına "Alt"/"Shift" kelimesi ("Alt Bilgi", "Alt - Orta"): kısayol değil
+        return match.group(0)
     return mac_modifier_symbols(mods)
 
 
