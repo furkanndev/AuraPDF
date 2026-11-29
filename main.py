@@ -314,6 +314,14 @@ def main():
 
     app = QApplication(sys.argv)
 
+    # macOS: Finder'dan açılan PDF'ler komut satırıyla değil QFileOpenEvent ile gelir.
+    # Toplayıcı hemen kurulur; pencere hazır olana kadar gelen dosyalar sırada bekler.
+    file_open_collector = None
+    if sys.platform == "darwin":
+        from src.core.platform.file_open import FileOpenCollector
+        file_open_collector = FileOpenCollector(app)
+        app.installEventFilter(file_open_collector)
+
     # Sürükle-bırak tekerleği yardımcısı kapanmışsa (ör. tepsiden çıkış) geri getir.
     # Yalnızca kurulu sürümde; geliştirme ortamında arka plan süreci başlatılmaz.
     if getattr(sys, "frozen", False):
@@ -412,6 +420,21 @@ def main():
     else:
         # Pencereyi tam ekran (maximized) olarak aç
         viewer.showMaximized()
+
+    if sys.platform == "darwin":
+        from src.ui.mac_menu import install_mac_app_menu
+        install_mac_app_menu(viewer)
+
+    if file_open_collector is not None:
+        def _open_from_finder(path):
+            # Başsız (tekerlek) kipteyken Finder'dan açılan dosya tam uygulamaya döndürür
+            if getattr(viewer, "_wheel_headless", False):
+                viewer._wheel_headless = False
+                app.setQuitOnLastWindowClosed(True)
+            viewer.add_pdf_tab(path)
+            activate_window(viewer)
+
+        file_open_collector.attach(_open_from_finder)
 
     # 4. Yerel Sunucuyu Başlat (Sonradan çift tıklanacak PDF'leri yakalamak için)
     server = None
