@@ -50,11 +50,10 @@ Bu belge, AuraPDF projesinde kod yazan, hata gideren veya yeni özellik gelişti
 * **`aurapdf-basic-windows`:**
   * Standart, hızlı, bağımsız ve temel araçları eksiksiz barındıran tüketici/ofis sürümü.
   * Temel PDF okuma, not alma, çizim, AcroForms doldurma, PDF birleştirme/bölme/sıkıştırma, OCR ve sayfa yönetimi bu sürümün omurgasıdır.
-* **`aurapdf_pro_macos`:**
-  * Pro sürümünün macOS (Apple Silicon) desteği. Kod `aurapdf_pro_windows` ile aynıdır; platforma özel davranış `sys.platform` kontrolleri ve `src/core/platform/` modülleriyle ayrılır, Windows kod yolu değiştirilmez.
-  * Bu dal `aurapdf_pro_windows`'a birleştirilmeden önce testler ve `build_setup.py` bir Windows makinede çalıştırılmalıdır.
-* **`pro-windows`:**
+* **`aurapdf_pro`** (GitHub'daki varsayılan dal):
   * Gelişmiş profesyonel ve kurumsal yetenekler (yapay zeka destekli belge analizi, e-imza / zaman damgası, ileri düzey toplu işleme vb.) bu dalda geliştirilir.
+  * Windows ve macOS (Apple Silicon) aynı koddan çıkar; dallar işletim sistemine göre ayrılmaz. Platforma özel davranış `sys.platform` kontrolleri ve `src/core/platform/` modülleriyle ayrılır.
+  * Bir platform için yapılan değişiklik diğer platformun davranışını bozmamalıdır; testler her iki platformda da geçmelidir.
   * Basic sürümdeki geliştirmeler Pro dalına aktarılabilir olmalı, kod tabanları uyumlu tutulmalıdır.
 
 ---
@@ -85,7 +84,7 @@ Commit mesajları açık, anlaşılır ve Conventional Commits standardına uygu
 * **Python Yürütücüsü (Windows):** `C:\Users\MRF4 ROG\AppData\Local\Microsoft\WindowsApps\python3.13.exe` (`python3.13`)
 * **Python Yürütücüsü (macOS):** proje klasöründeki `.venv/bin/python` (Python 3.13, arm64). Testler: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests`
 * **Sürüm Numarası:** Her sürüm güncellemesinde sürüm tam olarak `v0.0.1` artırılır (örn. `v2.2.5` → `v2.2.6`). Kullanıcı açıkça istemedikçe sürüm atlanmaz, orta veya büyük numara artırılmaz. Sürüm `src/core/updater.py`, `installer.iss` ve `README.md` içinde birlikte güncellenir.
-* **Paketleme / Dağıtım:** `build_setup.py` çalıştırılarak aktif branch'e göre (`aurapdf-basic-windows` dalında `Kurulum\Basic\AuraPDF_Basic v<sürüm>.exe`, `aurapdf_pro_windows` dalında `Kurulum\Pro\AuraPDF_Pro v<sürüm>.exe`) kurulum paketi oluşturulur.
+* **Paketleme / Dağıtım:** `build_setup.py` çalıştırılarak aktif branch'e göre (`aurapdf-basic-windows` dalında `Kurulum\Basic\AuraPDF_Basic v<sürüm>.exe`, `aurapdf_pro` dalında Windows'ta `Kurulum\Pro\AuraPDF_Pro v<sürüm>.exe`) kurulum paketi oluşturulur.
 * **macOS Paketleme:** aynı betik macOS'ta `dist/AuraPDF.app` (arm64, ad-hoc imzalı) ve `Kurulum/Pro/AuraPDF_Pro v<sürüm>.dmg` üretir. Developer ID ile imzalamak için `AURAPDF_MAC_SIGN_IDENTITY` ortam değişkeni kullanılır.
 * **macOS Kuralları:** Sabit "Segoe" fontu yazılmaz (`src/core/platform/fonts.py`); kodda yazılı kısayol etiketleri `shortcut_label()` ile, çeviri metinlerindeki kısayollar `LanguageManager.tr()` ile otomatik olarak ⌘ ⌥ ⇧ simgelerine çevrilir; Windows'a özgü ifade içeren metinler için `<anahtar>@mac` varyantı TR ve EN sözlüklerine birlikte eklenir.
 

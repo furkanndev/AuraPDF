@@ -234,9 +234,8 @@ AuraPDF/
 
 | Branch | Edition |
 | :--- | :--- |
-| `aurapdf_pro_windows` | Pro edition, with the full toolset |
+| `aurapdf_pro` | Pro edition, with the full toolset, for Windows and macOS (default branch) |
 | `aurapdf-basic-windows` | Basic edition, with core reading, annotation and page tools |
-| `aurapdf_pro_macos` | Pro edition with macOS support, built from the same code as `aurapdf_pro_windows` |
 
 Project rules, including theming, localization and commit conventions, are in [AGENTS.md](AGENTS.md).
 
