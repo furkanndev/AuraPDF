@@ -10,6 +10,7 @@ Orta daireye bırakmak dosyayı her zamanki gibi yeni sekmede açar.
 
 import math
 import os
+import sys
 from typing import Callable, List, Optional
 
 from PyQt6.QtCore import Qt, QEvent, QObject, QPointF, QRectF, QTimer
@@ -100,7 +101,14 @@ def force_foreground(widget) -> None:
     """Pencereyi, arka plandan başlatılmış olsa bile öne getirir.
 
     Windows, o an girdi almayan bir sürecin pencereyi öne getirmesini engeller (görev
-    çubuğunda yanıp söner). Ön plandaki pencerenin iş parçacığına geçici bağlanılarak aşılır."""
+    çubuğunda yanıp söner). Ön plandaki pencerenin iş parçacığına geçici bağlanılarak aşılır.
+    macOS'ta uygulama etkinleştirilir; pencere zaten raise_/activateWindow ile öne alınmıştır."""
+    if sys.platform == "darwin":
+        from src.core.platform.wheel_input_mac import activate_self
+        activate_self()
+        return
+    if sys.platform != "win32":
+        return
     try:
         import ctypes
         user32 = ctypes.windll.user32
@@ -158,6 +166,10 @@ class AuraDragWheelOverlay(QWidget):
             super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
                              Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+            if sys.platform == "darwin":
+                # macOS araç pencerelerini uygulama arka plandayken gizler; yardımcı hiçbir zaman
+                # öne gelmediği için (Finder'dan sürükleme sürerken) tekerlek yine görünmeli.
+                self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
         else:
             super().__init__(viewer)
         self._viewer = viewer

@@ -13,11 +13,13 @@ zamanlayıcıyla yoklanır; bu hem antivirüs uyarılarını hem de girdi gecikm
 """
 
 import os
+import re
 import subprocess
 import sys
+import tempfile
 from typing import List, Optional
 
-from PyQt6.QtCore import QObject, QPoint, QSettings, QTimer
+from PyQt6.QtCore import QLockFile, QObject, QPoint, QSettings, QTimer
 from PyQt6.QtGui import QAction, QCursor
 from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 
@@ -80,6 +82,9 @@ class DragTracker:
 
 def trigger_active(trigger: str) -> bool:
     """Ayarlı tetikleyici şu an basılı mı?"""
+    if sys.platform == "darwin":
+        from src.core.platform.wheel_input_mac import mac_trigger_active
+        return mac_trigger_active(trigger)
     if trigger == "middle":
         return _key_down(_VK_MBUTTON)
     ctrl = _key_down(_VK_CONTROL)
@@ -94,6 +99,22 @@ def _key_down(vk: int) -> bool:
         return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
     except Exception:
         return False
+
+
+def _left_down() -> bool:
+    """Sol fare düğmesi şu an basılı mı?"""
+    if sys.platform == "darwin":
+        from src.core.platform.wheel_input_mac import left_button_down
+        return left_button_down()
+    return _key_down(_VK_LBUTTON)
+
+
+def _cursor_allowed(x: int, y: int) -> bool:
+    """İmleç tekerleğin açılabileceği bir yerde mi (Windows: Gezgin/masaüstü, macOS: Finder/masaüstü)?"""
+    if sys.platform == "darwin":
+        from src.core.platform.wheel_input_mac import cursor_over_file_manager
+        return cursor_over_file_manager(x, y)
+    return _cursor_root_window_class() in _ALLOWED_WINDOW_CLASSES
 
 
 def _cursor_root_window_class() -> str:
@@ -130,7 +151,9 @@ def allow_foreground(pid: Optional[int] = None) -> None:
     """Bırakma girdisini alan süreç olarak, hedef sürecin pencereyi öne getirmesine izin verir.
 
     Aksi halde Windows arka plan süreçten başlayan uygulamanın penceresini göstermez
-    (görev çubuğunda yanıp söner)."""
+    (görev çubuğunda yanıp söner). macOS'ta gerekmez: açılan uygulama kendini öne getirir."""
+    if sys.platform != "win32":
+        return
     try:
         import ctypes
         ctypes.windll.user32.AllowSetForegroundWindow(0xFFFFFFFF if pid is None else int(pid))
@@ -183,6 +206,9 @@ def autostart_command() -> str:
 
 
 def is_autostart_enabled() -> bool:
+    if sys.platform == "darwin":
+        from src.core.platform import launch_agent
+        return launch_agent.is_enabled()
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
@@ -196,6 +222,9 @@ def set_autostart(enabled: bool) -> bool:
     """Windows ile birlikte başlatmayı HKCU altında açar/kapatır. Yalnızca kurulu sürümde etkilidir."""
     if not getattr(sys, "frozen", False):
         return False
+    if sys.platform == "darwin":
+        from src.core.platform import launch_agent
+        return launch_agent.set_enabled(enabled, app_launch_command() + ["--tray"])
     try:
         import winreg
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
@@ -247,11 +276,11 @@ class DragWheelService(QObject):
 
     def _poll(self):
         try:
-            left = _key_down(_VK_LBUTTON)
+            left = _left_down()
+            pos = QCursor.pos()
             allowed = False
             if left and self._tracker.start is None:
-                allowed = _cursor_root_window_class() in _ALLOWED_WINDOW_CLASSES
-            pos = QCursor.pos()
+                allowed = _cursor_allowed(pos.x(), pos.y())
             act = self._tracker.update(trigger_active(self._cfg["trigger"]) if left else False,
                                        left, (pos.x(), pos.y()), allowed)
             if act == "show":
@@ -265,7 +294,7 @@ class DragWheelService(QObject):
 
     def _hide_if_idle(self):
         try:
-            if self._overlay.isVisible() and not _key_down(_VK_LBUTTON):
+            if self._overlay.isVisible() and not _left_down():
                 self._overlay.dismiss()
         except RuntimeError:
             pass
@@ -332,6 +361,13 @@ def apply_drag_wheel_setting(enabled: bool) -> None:
 
 def helper_running(name: str = TRAY_MUTEX_NAME) -> bool:
     """Tepsi yardımcısı çalışıyor mu? (Tek örnek kilidi başka bir süreçte tutuluyorsa evet.)"""
+    if sys.platform == "darwin":
+        probe = QLockFile(_lock_file_path(name))
+        probe.setStaleLockTime(0)  # çalışan yardımcının uzun süreli kilidini "bayat" sayıp silme
+        if probe.tryLock(0):
+            probe.unlock()
+            return False
+        return True
     try:
         import ctypes
         kernel32 = ctypes.windll.kernel32
@@ -357,8 +393,20 @@ def ensure_helper_running() -> None:
         pass
 
 
+def _lock_file_path(name: str) -> str:
+    """macOS tek örnek kilidi: kullanıcıya özel geçici klasörde (Windows mutex adından türetilir)."""
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+    return os.path.join(tempfile.gettempdir(), f"{safe}.lock")
+
+
 def _acquire_single_instance_mutex(name: str = TRAY_MUTEX_NAME):
     """Yardımcının tek örnek kilidini alır. Başka bir örnek varsa None döner."""
+    if sys.platform == "darwin":
+        lock = QLockFile(_lock_file_path(name))
+        # Yardımcı kilidi saatlerce tutar: yaşa bağlı "bayat kilit" kuralı kapatılır. Çöken bir
+        # yardımcının kilidi, sahibi süreç artık olmadığı için yine geçersiz sayılır.
+        lock.setStaleLockTime(0)
+        return lock if lock.tryLock(0) else None
     try:
         import ctypes
         kernel32 = ctypes.windll.kernel32
@@ -388,6 +436,9 @@ def run_tray_app(app) -> int:
     settings = QSettings("AuraPDF", "PDFViewer")
     LanguageManager.set_language(settings.value("language", "tr"))
     app.setQuitOnLastWindowClosed(False)
+    if sys.platform == "darwin":
+        from src.core.platform.wheel_input_mac import set_accessory_mode
+        set_accessory_mode()  # Dock'ta görünmez, yalnızca menü çubuğunda durur
 
     if not QSystemTrayIcon.isSystemTrayAvailable():
         return 0

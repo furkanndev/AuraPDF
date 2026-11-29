@@ -218,6 +218,9 @@ def activate_window(window):
             import ctypes
             hwnd = int(window.winId())
             ctypes.windll.user32.SetForegroundWindow(hwnd)
+        elif sys.platform == "darwin":
+            from src.core.platform.wheel_input_mac import activate_self
+            activate_self()
     except Exception:
         pass
 
