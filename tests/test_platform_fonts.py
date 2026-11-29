@@ -42,3 +42,21 @@ def test_mac_families_are_installed(qapp):
     families = set(QFontDatabase.families())
     assert fonts.script_font_family() in families
     assert fonts.emoji_font_family() in families
+
+
+def test_content_font_is_public_family(qapp, monkeypatch):
+    # Font seçim listelerinde ve PDF içeriğinde gizli sistem adı (".AppleSystemUIFont") görünmemeli
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert fonts.content_font_family() == "Helvetica Neue"
+    assert not fonts.ui_font_label().startswith(".")
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert fonts.content_font_family() == "Segoe UI"
+
+
+def test_pickers_use_content_font():
+    root = Path(__file__).resolve().parent.parent / "src"
+    for rel in ("ui/popups.py", "ui/dialogs/media_dialogs.py", "ui/dialogs/toolbox_dialogs.py", "ui/direct_text_editor.py"):
+        text = (root / rel).read_text(encoding="utf-8")
+        assert '"Courier New", ui_font_family()' not in text, rel
+        assert '"segoe": ui_font_family()' not in text, rel
+        assert "return ui_font_family()" not in text, rel

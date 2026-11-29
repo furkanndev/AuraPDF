@@ -26,7 +26,7 @@ from PyQt6.QtSvg import QSvgRenderer
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_theme_palette, get_dialog_theme_stylesheet, apply_dialog_theme, AuraInfoCard, get_current_theme, THEME_PALETTES
 from src.ui.icons import AuraIconFactory
-from src.core.platform.fonts import emoji_font_family, ui_font_family
+from src.core.platform.fonts import content_font_family, emoji_font_family, ui_font_family
 
 
 TABLE_PRESETS = [
@@ -841,7 +841,7 @@ class TableStyleDialog(QDialog):
         lbl_fam = QLabel(LanguageManager.tr("watermark_font_family"))
         lbl_fam.setStyleSheet(" font-weight: 600; border: none; background: transparent;")
         self.cmb_font = QComboBox()
-        self.cmb_font.addItems(["Arial", "Times New Roman", "Courier New", ui_font_family(), "Calibri", "Georgia", "Verdana", "Tahoma"])
+        self.cmb_font.addItems(["Arial", "Times New Roman", "Courier New", content_font_family(), "Calibri", "Georgia", "Verdana", "Tahoma"])
         self.cmb_font.setStyleSheet("""
             QComboBox {
                 background-color: #0f172a;

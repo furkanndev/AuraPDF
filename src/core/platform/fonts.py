@@ -55,8 +55,16 @@ def emoji_font_family() -> str:
     return _MAC_EMOJI if sys.platform == "darwin" else _WIN_EMOJI
 
 
+def content_font_family() -> str:
+    """Belge içeriği ve font seçim listeleri için modern sans-serif aile.
+
+    macOS'un arayüz fontu gizli bir addır (".AppleSystemUIFont"); kullanıcıya gösterilmez ve PDF'e
+    yazılmaz. Onun yerine her Mac'te bulunan Helvetica Neue kullanılır. Windows'ta Segoe UI."""
+    return _MAC_UI_FALLBACK if sys.platform == "darwin" else _WIN_UI
+
+
 def ui_font_label() -> str:
-    """Font seçim listelerinde arayüz fontunun etiketi."""
+    """Font seçim listelerinde modern sans-serif seçeneğinin etiketi."""
     if sys.platform == "darwin":
-        return f"{ui_font_family()} (macOS)"
+        return f"{content_font_family()} (macOS)"
     return f"{_WIN_UI} (Modern Windows)"

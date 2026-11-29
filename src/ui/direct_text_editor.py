@@ -21,7 +21,7 @@ import pymupdf as fitz
 from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import THEME_PALETTES, get_current_theme
-from src.core.platform.fonts import ui_font_family
+from src.core.platform.fonts import content_font_family, ui_font_family
 from src.core.platform.keys import shortcut_label
 
 
@@ -571,7 +571,7 @@ def normalize_font_family(fn: str) -> str:
     if "calibri" in fl:
         return "Calibri"
     elif "segoe" in fl:
-        return ui_font_family()
+        return content_font_family()
     elif "times" in fl:
         return "Times New Roman"
     elif "verdana" in fl:

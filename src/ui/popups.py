@@ -14,7 +14,7 @@ from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 
 from src.ui.ui_style import STYLE_THEME_SPECS, get_ink_color, get_ink_tint
-from src.core.platform.fonts import ui_font_family
+from src.core.platform.fonts import content_font_family, ui_font_family
 from src.core.platform.keys import shortcut_label
 
 # --- 0. POPUP TEMA ŞABLONLARI ---
@@ -929,7 +929,7 @@ class TextSettingsPopup(BaseSettingsPopup):
 
         # --- YAZI TİPİ BÖLÜMÜ ---
         self.cmb_family = QComboBox()
-        self.cmb_family.addItems(["Arial", "Times New Roman", "Courier New", ui_font_family(), "Calibri", "Georgia", "Verdana"])
+        self.cmb_family.addItems(["Arial", "Times New Roman", "Courier New", content_font_family(), "Calibri", "Georgia", "Verdana"])
         self.cmb_family.currentTextChanged.connect(self._on_family_change)
         layout.addWidget(self.cmb_family)
 
