@@ -52,3 +52,16 @@ Test setindeki "bellek temizliği sırasında segfault", yalnızca testlere özg
   yeniden yazım gerektirir.
 - Dönüştürme sürerken diyaloğun Esc ile gizlenmesi (çökme değil).
 - macOS menüsünde "Hakkında" (uygulamada Hakkında penceresi yok).
+
+## Durum (2026-11-29)
+
+Tamamlandı: 1–8 (her biri önce başarısız olan bir testle). Ek olarak yapılanlar:
+- Tek örnek kilidi ve yerel soket TMPDIR yerine `~/Library/Application Support/AuraPDF` içinde.
+- Güncelleme DMG'si açılmadan önce eski çark yardımcısı kapatılır.
+- Arayüz stili ve sabit genişlikli metin fontları macOS'ta Gill Sans / Avenir Next / Menlo.
+
+Bilerek değiştirilmeyen: Windows tarayıcı kimliği taşıyan User-Agent (bazı servisler tarayıcı
+benzeri kimlik bekleyebilir; macOS'ta işlevsel sorun yaratmıyor).
+
+Açık kalan: kapsam dışı maddeler (yazdırma düzeni, dönüştürme sırasında Esc, "Hakkında" menüsü)
+ve testlerin gerçek günlük klasörüne yazması.
