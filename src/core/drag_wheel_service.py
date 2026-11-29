@@ -248,29 +248,27 @@ class MacLaunchForwarder(QObject):
 
     Yardımcı ana uygulamayla aynı paketten (aynı paket kimliğiyle) çalışır. Ana uygulama kapalıyken
     macOS, Finder'dan açılan PDF'leri (QFileOpenEvent) ve uygulamayı yeniden açma isteğini
-    (Dock / Applications / Spotlight: ApplicationActivate) çalışan yardımcıya gönderir.
-    Bunlar yakalanmazsa kullanıcı uygulamayı açtığında hiçbir pencere görünmez."""
+    (Dock / Applications / Spotlight: "yeniden aç" Apple olayı) çalışan yardımcıya gönderir.
+    Bunlar yakalanmazsa kullanıcı uygulamayı açtığında hiçbir pencere görünmez.
 
-    STARTUP_GRACE_S = 3.0  # yardımcının kendi açılışındaki etkinleşme bir istek değildir
+    Genel etkinleşme (ApplicationActivate) bilerek kullanılmaz: menü çubuğu simgesine tıklamak veya
+    ana uygulama kapanınca sıranın yardımcıya gelmesi de onu etkinleştirir ve istenmeyen açılışa yol açar.
+    Yeniden açma isteği `reopen()` ile, wheel_input_mac.install_reopen_handler üzerinden gelir."""
 
-    def __init__(self, forward, clock=None, parent=None):
+    def __init__(self, forward, parent=None):
         super().__init__(parent)
-        import time
         self._forward = forward
-        self._clock = clock or time.monotonic
-        self._started = self._clock()
+
+    def reopen(self) -> None:
+        """Kullanıcı uygulamayı yeniden açtı: ana pencereyi aç veya öne getir."""
+        self._forward("open", [])
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt adı)
-        kind = event.type()
-        if kind == QEvent.Type.FileOpen:
+        if event.type() == QEvent.Type.FileOpen:
             path = event.file() or event.url().toLocalFile()
             if path and path.lower().endswith(".pdf") and os.path.isfile(path):
                 self._forward("open", [os.path.abspath(path)])
                 return True
-            return False
-        if kind == QEvent.Type.ApplicationActivate:
-            if self._clock() - self._started >= self.STARTUP_GRACE_S:
-                self._forward("open", [])
         return False
 
 
@@ -482,6 +480,12 @@ def run_tray_app(app) -> int:
     if sys.platform == "darwin":
         forwarder = MacLaunchForwarder(service._on_choice, parent=app)
         app.installEventFilter(forwarder)
+
+        def _install_reopen():
+            # AppKit kendi işleyicisini açılışta kurar; olay döngüsü başladıktan sonra üzerine yazılır
+            from src.core.platform.wheel_input_mac import install_reopen_handler
+            app._aura_reopen_handler = install_reopen_handler(forwarder.reopen)
+        QTimer.singleShot(0, _install_reopen)
     tray = QSystemTrayIcon(AuraIconFactory.icon_app(), app)
     tray.setToolTip(LanguageManager.tr("tray_tooltip"))
 

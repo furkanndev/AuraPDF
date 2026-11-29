@@ -161,10 +161,10 @@ class _FakeEvent:
         return QUrl.fromLocalFile(self._path)
 
 
-def _forwarder(clock):
+def _forwarder(_clock=None):
     from src.core.drag_wheel_service import MacLaunchForwarder
     calls = []
-    fwd = MacLaunchForwarder(lambda action, paths: calls.append((action, paths)), clock=clock)
+    fwd = MacLaunchForwarder(lambda action, paths: calls.append((action, paths)))
     return fwd, calls
 
 
@@ -185,14 +185,30 @@ def test_forwarder_ignores_non_pdf(tmp_path):
     assert calls == []
 
 
-def test_forwarder_reopen_after_startup_opens_main_app():
-    t = [100.0]
+def test_forwarder_ignores_plain_activation():
+    # Menü çubuğu simgesine tıklamak veya ana uygulama kapanınca etkinleşmek bir açılış isteği değildir
+    t = [0.0]
     fwd, calls = _forwarder(lambda: t[0])
-    fwd.eventFilter(None, _FakeEvent(QEvent.Type.ApplicationActivate))  # açılışta etkinleşme
+    t[0] = 1000.0  # açılıştan çok sonra
+    assert fwd.eventFilter(None, _FakeEvent(QEvent.Type.ApplicationActivate)) is False
     assert calls == []
-    t[0] += 10
-    fwd.eventFilter(None, _FakeEvent(QEvent.Type.ApplicationActivate))  # kullanıcı uygulamayı açtı
+
+
+def test_forwarder_reopen_event_opens_main_app():
+    # macOS'un "yeniden aç" Apple olayı (Dock / Applications / Spotlight ile açma)
+    fwd, calls = _forwarder(lambda: 1000.0)
+    fwd.reopen()
     assert calls == [("open", [])]
+
+
+def test_reopen_handler_installs_without_error():
+    pytest.importorskip("Foundation")
+    from src.core.platform.wheel_input_mac import install_reopen_handler
+    calls = []
+    handler = install_reopen_handler(lambda: calls.append(1))
+    assert handler is not None
+    handler.handleReopen_withReplyEvent_(None, None)
+    assert calls == [1]
 
 
 def test_empty_open_payload_activates_main_window():

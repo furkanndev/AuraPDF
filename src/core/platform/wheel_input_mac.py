@@ -105,3 +105,38 @@ def set_accessory_mode() -> None:
         NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyAccessory)
     except Exception:
         pass
+
+
+_K_CORE_EVENT_CLASS = int.from_bytes(b"aevt", "big")
+_K_AE_REOPEN_APPLICATION = int.from_bytes(b"rapp", "big")
+
+
+def install_reopen_handler(callback):
+    """macOS'un "yeniden aç" Apple olayını (Dock / Applications / Spotlight ile açma) `callback`'e bağlar.
+
+    AppKit bu olayı uygulama açılışında kendisi kaydeder; bu yüzden olay döngüsü başladıktan sonra
+    çağrılmalıdır. Yalnızca pencere göstermeyen yardımcı süreçte kullanılır. Dönen nesne canlı tutulmalıdır."""
+    try:
+        import objc
+        from Foundation import NSAppleEventManager, NSObject
+    except Exception:
+        return None
+
+    class _AuraReopenHandler(NSObject):
+        def initWithCallback_(self, cb):
+            self = objc.super(_AuraReopenHandler, self).init()
+            if self is not None:
+                self._cb = cb
+            return self
+
+        @objc.signature(b"v@:@@")
+        def handleReopen_withReplyEvent_(self, event, reply):
+            try:
+                self._cb()
+            except Exception:
+                pass
+
+    handler = _AuraReopenHandler.alloc().initWithCallback_(callback)
+    NSAppleEventManager.sharedAppleEventManager().setEventHandler_andSelector_forEventClass_andEventID_(
+        handler, b"handleReopen:withReplyEvent:", _K_CORE_EVENT_CLASS, _K_AE_REOPEN_APPLICATION)
+    return handler
