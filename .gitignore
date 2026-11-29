@@ -29,3 +29,7 @@ scratch/
 [Bb]in/
 [Oo]bj/
 *.pdb
+
+# Python virtual environment
+.venv/
+.superpowers/

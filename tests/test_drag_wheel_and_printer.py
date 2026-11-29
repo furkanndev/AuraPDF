@@ -133,6 +133,7 @@ class WheelArgsTests(unittest.TestCase):
 
 
 class SingleInstanceAndHeadlessTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform != "win32", "Windows adlandırılmış mutex API'si")
     def test_tray_mutex_allows_only_one_holder(self):
         from src.core import drag_wheel_service as svc
         name = "Local" + chr(92) + "AuraPDF_Test_Mutex_%d" % os.getpid()  # çalışan gerçek yardımcıyla çakışmaz
@@ -148,6 +149,7 @@ class SingleInstanceAndHeadlessTests(unittest.TestCase):
                 except Exception:
                     pass
 
+    @unittest.skipIf(sys.platform != "win32", "Windows adlandırılmış mutex API'si")
     def test_helper_running_detects_held_mutex(self):
         from src.core import drag_wheel_service as svc
         name = "Local" + chr(92) + "AuraPDF_Test_Running_%d" % os.getpid()

@@ -12,3 +12,8 @@ Pillow>=10.0.0
 # Kurulu değilse uygulama Windows'un yerleşik konuşma motorunu (QtTextToSpeech)
 # kullanır. Bu paketler büyük olduğundan (torch) varsayılan kuruluma dahil değildir:
 #   pip install -r requirements-tts.txt
+
+# --- macOS (Apple Silicon) ---
+pyobjc-framework-Quartz>=10.3; sys_platform == "darwin"
+pyobjc-framework-Cocoa>=10.3; sys_platform == "darwin"
+keyring>=25.0; sys_platform == "darwin"
