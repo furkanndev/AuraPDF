@@ -68,3 +68,27 @@ def ui_font_label() -> str:
     if sys.platform == "darwin":
         return f"{content_font_family()} (macOS)"
     return f"{_WIN_UI} (Modern Windows)"
+
+
+_WIN_MONO = "Consolas"
+_MAC_MONO = "Menlo"
+
+# Arayüz stillerinin fontları: Windows'ta özgün aile, macOS'ta görünüşü en yakın sistem fontu
+_WIN_STYLE_FONTS = {"atolye": "Corbel", "grafit": "Bahnschrift", "serit": "Calibri"}
+_MAC_STYLE_FONTS = {"atolye": "Gill Sans", "grafit": "Avenir Next Condensed", "serit": "Avenir Next"}
+
+
+def mono_font_family() -> str:
+    """Sabit genişlikli metinler (anahtarlar, renk kodları, sayaçlar, OCR çıktısı)."""
+    return _MAC_MONO if sys.platform == "darwin" else _WIN_MONO
+
+
+def style_font_family(style: str):
+    """Arayüz stilinin font ailesi; klasik stil için None."""
+    table = _MAC_STYLE_FONTS if sys.platform == "darwin" else _WIN_STYLE_FONTS
+    return table.get(style)
+
+
+def mono_css_families() -> str:
+    """Stil sayfaları için sabit genişlikli font listesi (Windows'ta Cascadia Mono öncelikli)."""
+    return f"'{_MAC_MONO}'" if sys.platform == "darwin" else "'Cascadia Mono', 'Consolas'"

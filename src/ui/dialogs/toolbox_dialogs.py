@@ -31,7 +31,7 @@ from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_aura_dialog_style, AuraInfoCard, get_theme_palette
 from src.ui.aura_stepper import AuraSpinBox
 from src.ui.icons import AuraIconFactory
-from src.core.platform.fonts import content_font_family, ui_font_family, ui_font_label
+from src.core.platform.fonts import content_font_family, mono_font_family, ui_font_family, ui_font_label
 from src.core.platform.shell import open_path, reveal_in_file_manager
 
 
@@ -4026,7 +4026,7 @@ class PDFEncryptDialog(QDialog):
         h_rec_key = QHBoxLayout()
         self.txt_recovery_key = QLineEdit()
         self.txt_recovery_key.setPlaceholderText(LanguageManager.tr("encrypt_key_placeholder"))
-        self.txt_recovery_key.setStyleSheet("font-family: Consolas, monospace; font-size: 13px; font-weight: bold; padding: 6px;")
+        self.txt_recovery_key.setStyleSheet(f"font-family: {mono_font_family()}, monospace; font-size: 13px; font-weight: bold; padding: 6px;")
         self._generate_recovery_key()
         self.btn_regen_key = QPushButton(LanguageManager.tr("encrypt_regen_key"))
         self.btn_regen_key.setToolTip(LanguageManager.tr("regen_key_tip"))
@@ -4530,7 +4530,7 @@ class PDFPasswordRecoveryDialog(QDialog):
         h_hash_line = QHBoxLayout()
         h_hash_line.addWidget(QLabel(LanguageManager.tr("recovery_file_hash")))
         self.lbl_src_hash = QLabel(LanguageManager.tr("recovery_no_file_selected"))
-        self.lbl_src_hash.setStyleSheet("font-family: Consolas, monospace; font-size: 11px;")
+        self.lbl_src_hash.setStyleSheet(f"font-family: {mono_font_family()}, monospace; font-size: 11px;")
         self.lbl_src_hash.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         h_hash_line.addWidget(self.lbl_src_hash, 1)
 
@@ -4559,7 +4559,7 @@ class PDFPasswordRecoveryDialog(QDialog):
 
         self.txt_key_input = QLineEdit()
         self.txt_key_input.setPlaceholderText(LanguageManager.tr("recovery_key_placeholder"))
-        self.txt_key_input.setStyleSheet("font-family: Consolas, monospace; font-size: 13px; font-weight: bold; ")
+        self.txt_key_input.setStyleSheet(f"font-family: {mono_font_family()}, monospace; font-size: 13px; font-weight: bold; ")
         v_key.addWidget(self.txt_key_input)
 
         v_key.addWidget(QLabel(LanguageManager.tr("recovery_target_file")))

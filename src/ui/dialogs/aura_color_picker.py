@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme
+from src.core.platform.fonts import mono_font_family
 
 
 class AuraColorSwatchButton(QPushButton):
@@ -173,7 +174,7 @@ class AuraColorPickerDialog(QDialog):
         self.txt_hex.setMaxLength(6)
         self.txt_hex.setFixedWidth(90)
         self.txt_hex.setFixedHeight(28)
-        self.txt_hex.setFont(QFont("Consolas", 11, QFont.Weight.Bold))
+        self.txt_hex.setFont(QFont(mono_font_family(), 11, QFont.Weight.Bold))
         self.txt_hex.setStyleSheet("""
             QLineEdit {
                 background-color: rgba(255, 255, 255, 0.08);

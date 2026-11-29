@@ -16,7 +16,8 @@ from src.ui.icon_glyphs import set_glyph_style
 
 DEFAULT_STYLE = "classic"
 
-STYLE_FONTS = {"atolye": "Corbel", "grafit": "Bahnschrift", "serit": "Calibri"}
+# Arayüz stillerinin fontları platforma göre seçilir (bkz. src/core/platform/fonts.py)
+from src.core.platform.fonts import style_font_family  # noqa: E402
 
 # Her arayüzün araç, panel, sekme ve tam ekran yerleşimi; klasik arayüz kullanıcı ayarlarını izler.
 STYLE_LAYOUTS = {
@@ -273,7 +274,7 @@ def shape_stylesheet(css: str, style: str = "") -> str:
         return f"{match.group(1)}{' '.join(parts)} "
 
     css = _PADDING.sub(padding, _RADIUS.sub(radius, css))
-    return _FAMILY.sub(f"font-family: '{STYLE_FONTS[style]}'", css)
+    return _FAMILY.sub(f"font-family: '{style_font_family(style)}'", css)
 
 
 def install_stylesheet_shaper():
@@ -317,7 +318,7 @@ def apply_interface_style(colors: Optional[dict] = None) -> bool:
         font = app.font()
         if _classic_family is None:
             _classic_family = font.family()
-        font.setFamily(STYLE_FONTS.get(style, _classic_family))
+        font.setFamily(style_font_family(style) or _classic_family)
         app.setFont(font)
     if _raw_setter is not None:
         for widget in QApplication.allWidgets():

@@ -24,6 +24,7 @@ from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_dialog_theme
 from src.ui.icons import AuraIconFactory
 from src.ui.aura_stepper import AuraSpinBox
+from src.core.platform.fonts import mono_font_family
 
 
 class PDFCompareDialog(QDialog):
@@ -341,7 +342,7 @@ class PDFCompareDialog(QDialog):
 
         self.txt_diff = QTextEdit()
         self.txt_diff.setReadOnly(True)
-        self.txt_diff.setFont(QFont("Consolas", 10))
+        self.txt_diff.setFont(QFont(mono_font_family(), 10))
         self.txt_diff.setStyleSheet("  border-radius: 6px;")
         layout.addWidget(self.txt_diff)
 

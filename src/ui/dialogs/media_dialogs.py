@@ -26,7 +26,7 @@ from PyQt6.QtSvg import QSvgRenderer
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_theme_palette, get_dialog_theme_stylesheet, apply_dialog_theme, AuraInfoCard, get_current_theme, THEME_PALETTES
 from src.ui.icons import AuraIconFactory
-from src.core.platform.fonts import content_font_family, emoji_font_family, ui_font_family
+from src.core.platform.fonts import content_font_family, emoji_font_family, mono_css_families, ui_font_family
 from src.core.platform.permissions import PRIVACY_MICROPHONE_URL, request_microphone
 from PyQt6.QtGui import QDesktopServices
 
@@ -4084,7 +4084,7 @@ class AudioRecordDialog(QDialog):
             QPushButton#AudioIconBtn:hover {{ background-color: {pal['card']}; }}
             QLabel#AudioClock {{
                 color: {pal['text']};
-                font-family: 'Cascadia Mono', 'Consolas', monospace;
+                font-family: {mono_css_families()}, monospace;
                 font-size: 44px;
                 font-weight: 300;
             }}
@@ -4311,7 +4311,7 @@ class AudioRecordDialog(QDialog):
             QLabel {{ background: transparent; border: none; }}
         """)
         self.lbl_mini_time.setStyleSheet(
-            f"color: {pal['text']}; font-size: 12px; font-weight: 600; font-family: 'Cascadia Mono', 'Consolas', monospace;"
+            f"color: {pal['text']}; font-size: 12px; font-weight: 600; font-family: {mono_css_families()}, monospace;"
         )
         self.mini_visualizer.set_colors("#ef4444", pal["border"])
         self.btn_mini_expand.setIcon(AuraIconFactory.icon_fullscreen(pal["text"]))

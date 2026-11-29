@@ -31,7 +31,7 @@ from src.core.shortcut_helper import (
 from src.ui.icon_glyphs import ICON_SETS, get_icon_set, glyph_icon, restore_icon_set, set_icon_set
 from src.ui.icons import AuraIconFactory
 from src.ui.cursors import CursorFactory, CURSOR_PRESETS
-from src.core.platform.fonts import ui_font_family
+from src.core.platform.fonts import mono_font_family, ui_font_family
 from src.core.platform.keys import platform_shortcut_defaults
 
 FLOATING_TOOLBAR_ITEMS_META = {
@@ -1005,7 +1005,7 @@ class AuraColorSlotCard(QFrame):
         self.btn_hex = QPushButton(f" {self.current_hex}")
         self.btn_hex.setIcon(AuraIconFactory.icon_brush())
         self.btn_hex.setIconSize(QSize(12, 12))
-        self.btn_hex.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
+        self.btn_hex.setFont(QFont(mono_font_family(), 9, QFont.Weight.Bold))
         self.btn_hex.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_hex.setToolTip(LanguageManager.tr("theme_btn_pick_color"))
         self.btn_hex.setStyleSheet("""

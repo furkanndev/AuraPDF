@@ -24,6 +24,7 @@ from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_dialog_theme
 from src.ui.icons import AuraIconFactory
 from src.ui.aura_stepper import AuraSpinBox
+from src.core.platform.fonts import mono_font_family
 
 
 class VisualBlockCanvas(QLabel):
@@ -395,7 +396,7 @@ class PDFContentEditorDialog(QDialog):
         layout.addLayout(top_bar)
 
         self.txt_ocr_result = QTextEdit()
-        self.txt_ocr_result.setFont(QFont("Consolas", 10))
+        self.txt_ocr_result.setFont(QFont(mono_font_family(), 10))
         self.txt_ocr_result.setPlaceholderText(LanguageManager.tr("ui_taninan_metin_burada_goruntulenecektir"))
         layout.addWidget(self.txt_ocr_result)
 

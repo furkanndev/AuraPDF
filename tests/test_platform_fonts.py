@@ -60,3 +60,25 @@ def test_pickers_use_content_font():
         assert '"Courier New", ui_font_family()' not in text, rel
         assert '"segoe": ui_font_family()' not in text, rel
         assert "return ui_font_family()" not in text, rel
+
+
+def test_style_and_mono_fonts_windows_unchanged(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert fonts.mono_font_family() == "Consolas"
+    assert [fonts.style_font_family(s) for s in ("atolye", "grafit", "serit")] == ["Corbel", "Bahnschrift", "Calibri"]
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS'ta kurulu fontlar")
+def test_style_and_mono_fonts_exist_on_mac(qapp):
+    families = set(QFontDatabase.families())
+    assert fonts.mono_font_family() in families
+    for s in ("atolye", "grafit", "serit"):
+        assert fonts.style_font_family(s) in families, s
+
+
+def test_no_hardcoded_consolas_in_ui():
+    root = Path(__file__).resolve().parent.parent / "src"
+    hits = [f"{p.name}:{i}" for p in root.rglob("*.py") if p.name not in ("fonts.py", "font_files.py")
+            for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if ('QFont("Consolas"' in line or "font-family: Consolas" in line or "'Consolas', monospace" in line)]
+    assert hits == []

@@ -22,6 +22,7 @@ import pymupdf as fitz
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_dialog_theme, AuraInfoCard
 from src.ui.icons import AuraIconFactory
+from src.core.platform.fonts import mono_font_family
 
 
 class OCRWorker(QThread):
@@ -278,7 +279,7 @@ class PDFScanOCRDialog(QDialog):
         r_lay.addWidget(QLabel(f"<b>{LanguageManager.tr('ocr_recognized_stream_title')}</b>"))
         self.txt_preview = QTextEdit()
         self.txt_preview.setReadOnly(True)
-        self.txt_preview.setFont(QFont("Consolas", 10))
+        self.txt_preview.setFont(QFont(mono_font_family(), 10))
         self.txt_preview.setPlaceholderText(LanguageManager.tr("ocr_preview_placeholder"))
         r_lay.addWidget(self.txt_preview)
 
