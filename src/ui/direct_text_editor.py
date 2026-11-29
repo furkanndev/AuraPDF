@@ -22,6 +22,7 @@ from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import THEME_PALETTES, get_current_theme
 from src.core.platform.fonts import ui_font_family
+from src.core.platform.keys import shortcut_label
 
 
 def get_unicode_font_path(font_name: str = "Arial", bold: bool = False, italic: bool = False) -> str:
@@ -760,7 +761,7 @@ class DirectTextInplaceEditor(QWidget):
         self.btn_apply = QPushButton(LanguageManager.tr("direct_edit_apply"), self.bar_frame)
         self.btn_apply.setObjectName("ApplyBtn")
         self.btn_apply.setIcon(AuraIconFactory.icon_check())
-        self.btn_apply.setToolTip(f"{LanguageManager.tr('direct_edit_apply')} (Ctrl+Enter)")
+        self.btn_apply.setToolTip(shortcut_label(f"{LanguageManager.tr('direct_edit_apply')} (Ctrl+Enter)"))
         self.btn_apply.clicked.connect(self.apply_changes)
         bar_layout.addWidget(self.btn_apply)
 

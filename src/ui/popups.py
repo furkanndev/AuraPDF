@@ -15,6 +15,7 @@ from src.ui.icons import AuraIconFactory
 
 from src.ui.ui_style import STYLE_THEME_SPECS, get_ink_color, get_ink_tint
 from src.core.platform.fonts import ui_font_family
+from src.core.platform.keys import shortcut_label
 
 # --- 0. POPUP TEMA ŞABLONLARI ---
 POPUP_THEME_SPECS = {
@@ -1026,7 +1027,7 @@ class TextSettingsPopup(BaseSettingsPopup):
         self.btn_align_left.setCheckable(True)
         self.btn_align_left.setFixedSize(36, 28)
         self.btn_align_left.setIcon(AuraIconFactory.icon_align_left(16))
-        self.btn_align_left.setToolTip(LanguageManager.tr("align_left") + " (Ctrl+L)")
+        self.btn_align_left.setToolTip(LanguageManager.tr("align_left") + shortcut_label(" (Ctrl+L)"))
         self.btn_group_align.addButton(self.btn_align_left)
 
         self.btn_align_center = QPushButton()
@@ -1034,7 +1035,7 @@ class TextSettingsPopup(BaseSettingsPopup):
         self.btn_align_center.setCheckable(True)
         self.btn_align_center.setFixedSize(36, 28)
         self.btn_align_center.setIcon(AuraIconFactory.icon_align_center(16))
-        self.btn_align_center.setToolTip(LanguageManager.tr("align_center") + " (Ctrl+E)")
+        self.btn_align_center.setToolTip(LanguageManager.tr("align_center") + shortcut_label(" (Ctrl+E)"))
         self.btn_group_align.addButton(self.btn_align_center)
 
         self.btn_align_right = QPushButton()
@@ -1042,7 +1043,7 @@ class TextSettingsPopup(BaseSettingsPopup):
         self.btn_align_right.setCheckable(True)
         self.btn_align_right.setFixedSize(36, 28)
         self.btn_align_right.setIcon(AuraIconFactory.icon_align_right(16))
-        self.btn_align_right.setToolTip(LanguageManager.tr("align_right") + " (Ctrl+R)")
+        self.btn_align_right.setToolTip(LanguageManager.tr("align_right") + shortcut_label(" (Ctrl+R)"))
         self.btn_group_align.addButton(self.btn_align_right)
 
         self.btn_align_justify = QPushButton()
@@ -1050,7 +1051,7 @@ class TextSettingsPopup(BaseSettingsPopup):
         self.btn_align_justify.setCheckable(True)
         self.btn_align_justify.setFixedSize(36, 28)
         self.btn_align_justify.setIcon(AuraIconFactory.icon_align_justify(16))
-        self.btn_align_justify.setToolTip(LanguageManager.tr("align_justify") + " (Ctrl+J)")
+        self.btn_align_justify.setToolTip(LanguageManager.tr("align_justify") + shortcut_label(" (Ctrl+J)"))
         self.btn_group_align.addButton(self.btn_align_justify)
 
         self.btn_align_left.setChecked(True)
@@ -1191,13 +1192,13 @@ class TextSettingsPopup(BaseSettingsPopup):
         if hasattr(self, 'lbl_sec_align'):
             self.lbl_sec_align.setText(LanguageManager.tr("text_sec_align"))
         if hasattr(self, 'btn_align_left'):
-            self.btn_align_left.setToolTip(LanguageManager.tr("align_left") + " (Ctrl+L)")
+            self.btn_align_left.setToolTip(LanguageManager.tr("align_left") + shortcut_label(" (Ctrl+L)"))
         if hasattr(self, 'btn_align_center'):
-            self.btn_align_center.setToolTip(LanguageManager.tr("align_center") + " (Ctrl+E)")
+            self.btn_align_center.setToolTip(LanguageManager.tr("align_center") + shortcut_label(" (Ctrl+E)"))
         if hasattr(self, 'btn_align_right'):
-            self.btn_align_right.setToolTip(LanguageManager.tr("align_right") + " (Ctrl+R)")
+            self.btn_align_right.setToolTip(LanguageManager.tr("align_right") + shortcut_label(" (Ctrl+R)"))
         if hasattr(self, 'btn_align_justify'):
-            self.btn_align_justify.setToolTip(LanguageManager.tr("align_justify") + " (Ctrl+J)")
+            self.btn_align_justify.setToolTip(LanguageManager.tr("align_justify") + shortcut_label(" (Ctrl+J)"))
         if hasattr(self, 'btn_snap_grid'):
             self.btn_snap_grid.setToolTip(LanguageManager.tr("align_to_grid", default="Grid'e Hizala"))
         if hasattr(self, 'lbl_color'):
@@ -5179,7 +5180,7 @@ class PDFTextSelectionHUD(QFrame):
 
     def retranslate_ui(self):
         self.btn_copy.setText(LanguageManager.tr("copy"))
-        self.btn_copy.setToolTip(LanguageManager.tr("copy") + " (Ctrl+C)")
+        self.btn_copy.setToolTip(LanguageManager.tr("copy") + shortcut_label(" (Ctrl+C)"))
 
         self.btn_hl.setText(LanguageManager.tr("text_markup_highlight"))
         self.btn_hl.setToolTip(LanguageManager.tr("text_markup_highlight"))

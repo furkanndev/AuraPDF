@@ -40,6 +40,7 @@ from src.ui.aura_views import (
     AuraPinnedQuickToolsBar, AuraSecondaryDocPane
 )
 from src.core.platform.fonts import ui_font_family
+from src.core.platform.keys import shortcut_label
 
 
 class EditableZoomWidget(QWidget):
@@ -1249,17 +1250,17 @@ class AuraPDFViewer(QMainWindow):
         self.btn_open.clicked.connect(self.open_pdf)
 
         open_menu = QMenu(self.btn_open)
-        self.act_open_direct = open_menu.addAction(LanguageManager.tr("open") + " (Ctrl+O)")
+        self.act_open_direct = open_menu.addAction(LanguageManager.tr("open") + shortcut_label(" (Ctrl+O)"))
         self.act_open_direct.triggered.connect(self.open_pdf)
 
         self.recent_files_menu = open_menu.addMenu(LanguageManager.tr("recent_files"))
         self.update_recent_files_menu()
 
-        self.act_reopen_tab = open_menu.addAction(LanguageManager.tr("reopen_closed_tab") + " (Ctrl+Shift+T)")
+        self.act_reopen_tab = open_menu.addAction(LanguageManager.tr("reopen_closed_tab") + shortcut_label(" (Ctrl+Shift+T)"))
         self.act_reopen_tab.triggered.connect(self.reopen_last_closed_tab)
 
         open_menu.addSeparator()
-        self.act_doc_props = open_menu.addAction(AuraIconFactory.icon_doc_properties(), LanguageManager.tr("doc_properties") + " (Ctrl+D)")
+        self.act_doc_props = open_menu.addAction(AuraIconFactory.icon_doc_properties(), LanguageManager.tr("doc_properties") + shortcut_label(" (Ctrl+D)"))
         self.act_doc_props.triggered.connect(self.open_document_properties_dialog)
 
         self.btn_open.setMenu(open_menu)
@@ -2631,19 +2632,19 @@ class AuraPDFViewer(QMainWindow):
         act_new = menu.addAction(AuraIconFactory.icon_new_document(), "  " + LanguageManager.tr("menu_file_new_tab"))
         act_new.triggered.connect(lambda: self.show_new_page_dialog(force_new_doc=True))
 
-        act_open = menu.addAction(AuraIconFactory.icon_folder(), "  " + LanguageManager.tr("open_file") + "\tCtrl+O")
+        act_open = menu.addAction(AuraIconFactory.icon_folder(), "  " + LanguageManager.tr("open_file") + shortcut_label("\tCtrl+O"))
         act_open.triggered.connect(self.open_pdf)
 
-        act_save = menu.addAction(AuraIconFactory.icon_save(), "  " + LanguageManager.tr("save_btn") + "\tCtrl+S")
+        act_save = menu.addAction(AuraIconFactory.icon_save(), "  " + LanguageManager.tr("save_btn") + shortcut_label("\tCtrl+S"))
         act_save.triggered.connect(self.save_pdf)
 
-        act_save_as = menu.addAction(AuraIconFactory.icon_save(), "  " + LanguageManager.tr("save_as") + "\tCtrl+Shift+S")
+        act_save_as = menu.addAction(AuraIconFactory.icon_save(), "  " + LanguageManager.tr("save_as") + shortcut_label("\tCtrl+Shift+S"))
         act_save_as.triggered.connect(self.save_as_pdf)
 
-        act_print = menu.addAction(AuraIconFactory.icon_print(), "  " + LanguageManager.tr("print_btn") + "\tCtrl+P")
+        act_print = menu.addAction(AuraIconFactory.icon_print(), "  " + LanguageManager.tr("print_btn") + shortcut_label("\tCtrl+P"))
         act_print.triggered.connect(self.print_pdf)
 
-        act_props = menu.addAction(AuraIconFactory.icon_doc_properties(), "  " + LanguageManager.tr("doc_properties") + "\tCtrl+D")
+        act_props = menu.addAction(AuraIconFactory.icon_doc_properties(), "  " + LanguageManager.tr("doc_properties") + shortcut_label("\tCtrl+D"))
         act_props.triggered.connect(self.open_document_properties_dialog)
 
         menu.addSeparator()
@@ -3889,11 +3890,11 @@ class AuraPDFViewer(QMainWindow):
         if hasattr(self, 'act_read_sepia'):
             self.act_read_sepia.setText(LanguageManager.tr("reading_mode_sepia"))
         if hasattr(self, 'act_open_direct'):
-            self.act_open_direct.setText(LanguageManager.tr("open") + " (Ctrl+O)")
+            self.act_open_direct.setText(LanguageManager.tr("open") + shortcut_label(" (Ctrl+O)"))
         if hasattr(self, 'act_reopen_tab'):
-            self.act_reopen_tab.setText(LanguageManager.tr("reopen_closed_tab") + " (Ctrl+Shift+T)")
+            self.act_reopen_tab.setText(LanguageManager.tr("reopen_closed_tab") + shortcut_label(" (Ctrl+Shift+T)"))
         if hasattr(self, 'act_doc_props'):
-            self.act_doc_props.setText(LanguageManager.tr("doc_properties") + " (Ctrl+D)")
+            self.act_doc_props.setText(LanguageManager.tr("doc_properties") + shortcut_label(" (Ctrl+D)"))
         if hasattr(self, 'recent_files_menu'):
             self.recent_files_menu.setTitle(LanguageManager.tr("recent_files"))
             self.update_recent_files_menu()

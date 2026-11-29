@@ -31,6 +31,7 @@ from src.ui.widgets import EditableInlineTextItem
 from src.document.media_items import (PDFTableItem, PDFResizableImageItem, PDFAudioItem, PDFVideoItem,
                                        AUDIO_CARD_W, AUDIO_CARD_H, format_audio_time, paint_audio_card)
 from src.core.platform.fonts import emoji_font_family, ui_font_family
+from src.core.platform.keys import shortcut_label
 
 
 def apply_smart_dark_invert(pix: fitz.Pixmap, page: fitz.Page, mat: fitz.Matrix) -> None:
@@ -9429,7 +9430,7 @@ class PDFTabDocument(QWidget):
             QMenu::item:selected { background-color: #0284c7; color: #ffffff; }
         """)
 
-        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("copy") + " (Ctrl+C)")
+        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("copy") + shortcut_label(" (Ctrl+C)"))
         act_hl = menu.addAction(AuraIconFactory.icon_highlighter(), LanguageManager.tr("text_markup_highlight"))
         act_ul = menu.addAction(AuraIconFactory.icon_underline(), LanguageManager.tr("text_markup_underline"))
         act_so = menu.addAction(AuraIconFactory.icon_strikethrough(), LanguageManager.tr("text_markup_strikeout"))
@@ -9726,7 +9727,7 @@ class PDFTabDocument(QWidget):
         from src.ui.dialog_theme import apply_dialog_theme
         if hasattr(self, 'main_window') and self.main_window:
             apply_dialog_theme(menu, self.main_window)
-        act_paste = menu.addAction(AuraIconFactory.icon_paste(), LanguageManager.tr("paste") + " (Ctrl+V)")
+        act_paste = menu.addAction(AuraIconFactory.icon_paste(), LanguageManager.tr("paste") + shortcut_label(" (Ctrl+V)"))
         chosen = menu.exec(global_pos)
         if chosen == act_paste:
             self.paste_copied_item(pos=scene_pos)

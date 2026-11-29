@@ -20,6 +20,7 @@ from src.ui.dialog_theme import apply_dialog_theme, get_theme_palette, AuraInfoC
 from src.ui.ui_style import get_checked_tool_css
 from PyQt6.QtWidgets import QStyle
 from src.core.platform.fonts import ui_font_family
+from src.core.platform.keys import shortcut_label
 
 # --- 1.5. MODERN HYPERLINK BAĞLANTI DİYALOĞU ---
 class AuraLinkInputDialog(QDialog):
@@ -1898,7 +1899,7 @@ class EditableInlineTextItem(QGraphicsTextItem):
         menu.addSeparator()
         act_grid = menu.addAction(AuraIconFactory.icon_all_grid(icon_col), LanguageManager.tr("align_to_grid", default="Grid'e Hizala"))
         menu.addSeparator()
-        act_copy_box = menu.addAction(AuraIconFactory.icon_copy(icon_col), LanguageManager.tr("ui_copy_text_box") + " (Ctrl+C)")
+        act_copy_box = menu.addAction(AuraIconFactory.icon_copy(icon_col), LanguageManager.tr("ui_copy_text_box") + shortcut_label(" (Ctrl+C)"))
         menu.addSeparator()
         act_delete_box = menu.addAction(LanguageManager.tr("delete_text_box"))
         act_delete_box.setIcon(AuraIconFactory.icon_trash("#ef4444"))

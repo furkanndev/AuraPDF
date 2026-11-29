@@ -45,3 +45,9 @@ def mac_modifier_symbols(modifiers) -> str:
     names = [m.strip() for m in modifiers]
     ordered = sorted(names, key=lambda m: _APPLE_ORDER.index(m) if m in _APPLE_ORDER else len(_APPLE_ORDER))
     return "".join(MAC_SYMBOLS.get(m, m) for m in ordered)
+
+
+def shortcut_label(text: str) -> str:
+    """Kodda yazılı kısayol etiketini ("Ctrl+O", " (Ctrl+Shift+T)") platforma göre gösterir."""
+    import sys
+    return mac_shortcut_text(text) if sys.platform == "darwin" else text

@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme
+from src.core.platform.keys import shortcut_label
 
 
 class AuraCommentInputDialog(QDialog):
@@ -135,7 +136,7 @@ class AuraCommentInputDialog(QDialog):
         h_btns.setSpacing(8)
 
         submit_text = LanguageManager.tr("comment_save_btn") if initial_text else LanguageManager.tr("comments_add_btn")
-        lbl_hint = QLabel(f"Ctrl+Enter: {submit_text}")
+        lbl_hint = QLabel(shortcut_label(f"Ctrl+Enter: {submit_text}"))
         lbl_hint.setStyleSheet("font-size: 10px; color: #94a3b8;")
         h_btns.addWidget(lbl_hint)
         h_btns.addStretch(1)

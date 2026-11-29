@@ -14,6 +14,7 @@ from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_theme_palette
 from src.ui.icons import AuraIconFactory
 from src.core.platform.fonts import ui_font_family
+from src.core.platform.keys import shortcut_label
 
 
 class ResizeHandle:
@@ -910,7 +911,7 @@ class PDFTableItem(QGraphicsItem):
         act_add_col = menu.addAction(LanguageManager.tr("table_add_col"))
         act_del_col = menu.addAction(LanguageManager.tr("table_del_col"))
         menu.addSeparator()
-        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + " (Ctrl+C)")
+        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + shortcut_label(" (Ctrl+C)"))
         menu.addSeparator()
         act_del_table = menu.addAction(AuraIconFactory.icon_trash("#ef4444"), LanguageManager.tr("table_delete"))
 
@@ -1462,7 +1463,7 @@ class PDFResizableImageItem(QGraphicsItem):
         act_grid = menu.addAction(AuraIconFactory.icon_all_grid(), LanguageManager.tr("align_to_grid", default="Grid'e Hizala"))
         act_reset = menu.addAction(AuraIconFactory.icon_refresh(), LanguageManager.tr("reset_size", default=LanguageManager.tr("reset_size")))
         menu.addSeparator()
-        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + " (Ctrl+C)")
+        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + shortcut_label(" (Ctrl+C)"))
         menu.addSeparator()
         act_del = menu.addAction(AuraIconFactory.icon_trash("#ef4444"), LanguageManager.tr("content_btn_delete_img", default=LanguageManager.tr("ui_gorseli_sil")))
 
@@ -2059,7 +2060,7 @@ class PDFAudioItem(QGraphicsItem):
         act_play = menu.addAction(LanguageManager.tr("audio_item_pause" if self.is_playing else "audio_item_play"))
         act_reset = menu.addAction(LanguageManager.tr("ui_varsayilan_boyuta_don_180x48"))
         menu.addSeparator()
-        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + " (Ctrl+C)")
+        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + shortcut_label(" (Ctrl+C)"))
         menu.addSeparator()
         act_del = menu.addAction(LanguageManager.tr("ui_ses_kaydini_sil"))
 
@@ -2714,7 +2715,7 @@ class PDFVideoItem(QGraphicsItem):
         act_aspect.setChecked(self.keep_aspect_ratio)
         act_reset = menu.addAction(LanguageManager.tr("ui_varsayilan_boyuta_don_200x120"))
         menu.addSeparator()
-        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + " (Ctrl+C)")
+        act_copy = menu.addAction(AuraIconFactory.icon_copy(), LanguageManager.tr("ui_copy_item") + shortcut_label(" (Ctrl+C)"))
         menu.addSeparator()
         act_del = menu.addAction(LanguageManager.tr("ui_videoyu_sil"))
 

@@ -95,3 +95,24 @@ def test_mouse_presets_use_symbols_on_mac(monkeypatch):
     assert labels["Ctrl+Mouse:Middle"].startswith("⌘ + ")
     assert labels["Alt+Mouse:Middle"].startswith("⌥ + ")
     assert labels["Mouse:Middle"] == LanguageManager.tr("shortcut_mouse_middle")
+
+
+def test_shortcut_label_platforms(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert keys.shortcut_label(" (Ctrl+Shift+T)") == " (⇧⌘T)"
+    assert keys.shortcut_label("Ctrl + F") == "⌘F"
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert keys.shortcut_label(" (Ctrl+Shift+T)") == " (Ctrl+Shift+T)"
+
+
+def test_no_raw_ctrl_labels_in_ui_code():
+    # Ekranda gösterilen kısayol etiketleri shortcut_label/tr üzerinden geçmeli (macOS'ta ⌘)
+    import re
+    root = Path(__file__).resolve().parent.parent / "src"
+    offenders = []
+    pattern = re.compile(r"""(setToolTip|addAction|QLabel|setText|QTableWidgetItem)\(.*Ctrl\s*\+""")
+    for p in root.rglob("*.py"):
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if pattern.search(line) and "shortcut_label(" not in line:
+                offenders.append(f"{p.name}:{i}")
+    assert offenders == []

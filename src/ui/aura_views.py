@@ -37,6 +37,7 @@ from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme
 from src.ui.ui_style import STYLE_THEME_COLORS
 from src.core.platform.fonts import ui_font_family
+from src.core.platform.keys import shortcut_label
 
 # Global önbellek: son açılan PDF dosyalarının metaverilerini (mtime -> sayfa sayısı, boyut) saklar
 _RECENT_FILE_INFO_CACHE: Dict[str, Any] = {}
@@ -1472,7 +1473,7 @@ class AuraHeaderBar(QWidget):
         self.lbl_search_text = QLabel(LanguageManager.tr("search_tools_placeholder"))
         h_search.addWidget(self.lbl_search_text, stretch=1)
 
-        badge_shortcut = QLabel("Ctrl+K")
+        badge_shortcut = QLabel(shortcut_label("Ctrl+K"))
         badge_shortcut.setObjectName("BadgeShortcut")
         h_search.addWidget(badge_shortcut)
 

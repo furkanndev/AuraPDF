@@ -15,6 +15,7 @@ from PyQt6.QtGui import QFont
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_dialog_theme
 from src.ui.icons import AuraIconFactory
+from src.core.platform.keys import shortcut_label
 
 
 class KeyboardShortcutsDialog(QDialog):
@@ -153,7 +154,7 @@ class KeyboardShortcutsDialog(QDialog):
             table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
 
             for row_idx, (key_seq, desc) in enumerate(shortcuts):
-                item_key = QTableWidgetItem(f" {key_seq} ")
+                item_key = QTableWidgetItem(f" {shortcut_label(key_seq)} ")
                 item_key.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
                 font_key = QFont()
                 font_key.setBold(True)
