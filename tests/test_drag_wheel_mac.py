@@ -93,7 +93,7 @@ def test_set_enabled_writes_and_removes(tmp_path, monkeypatch):
 def test_mac_single_instance_lock(monkeypatch, tmp_path):
     from src.core import drag_wheel_service as svc
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(svc.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr("src.core.platform.app_support_dir", lambda: str(tmp_path))
     name = "Local" + chr(92) + "AuraPDF_Test_Lock_%d" % os.getpid()
     assert svc.helper_running(name) is False
     first = svc._acquire_single_instance_mutex(name)

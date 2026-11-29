@@ -144,7 +144,7 @@ def app_launch_command() -> List[str]:
     return [sys.executable, main_py]
 
 
-MAIN_SERVER_NAME = "AuraPDF_SingleInstance_App_Server"  # main.py ile aynı olmalı
+MAIN_SERVER_NAME = "AuraPDF_SingleInstance_App_Server"  # main.py ile aynı olmalı (local_server_name ile)
 
 
 def allow_foreground(pid: Optional[int] = None) -> None:
@@ -174,7 +174,8 @@ def send_to_running_app(action: str, paths: List[str]) -> bool:
     try:
         from PyQt6.QtNetwork import QLocalSocket
         sock = QLocalSocket()
-        sock.connectToServer(MAIN_SERVER_NAME)
+        from src.core.platform import local_server_name
+        sock.connectToServer(local_server_name(MAIN_SERVER_NAME))
         if not sock.waitForConnected(120):
             return False
         allow_foreground(None)
@@ -426,9 +427,10 @@ def ensure_helper_running() -> None:
 
 
 def _lock_file_path(name: str) -> str:
-    """macOS tek örnek kilidi: kullanıcıya özel geçici klasörde (Windows mutex adından türetilir)."""
+    """macOS tek örnek kilidi: TMPDIR'den bağımsız sabit kullanıcı klasöründe (mutex adından türetilir)."""
+    from src.core.platform import app_support_dir
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
-    return os.path.join(tempfile.gettempdir(), f"{safe}.lock")
+    return os.path.join(app_support_dir(), f"{safe}.lock")
 
 
 def _acquire_single_instance_mutex(name: str = TRAY_MUTEX_NAME):

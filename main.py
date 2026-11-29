@@ -177,6 +177,11 @@ except ImportError:
 SERVER_NAME = "AuraPDF_SingleInstance_App_Server"
 
 
+def _server_name() -> str:
+    from src.core.platform import local_server_name
+    return local_server_name(SERVER_NAME)
+
+
 def get_pdf_paths_from_args(args) -> list:
     """Komut satırından veya dosya ilişkilendirmesinden gelen geçerli PDF dosya yollarını ayıklar."""
     pdf_files = []
@@ -423,7 +428,7 @@ def main():
     # 2. Single-Instance Kontrolü: Uygulama zaten açıksa, dosyayı açık olan pencereye gönderip çık
     if HAS_LOCAL_IPC:
         client_socket = QLocalSocket()
-        client_socket.connectToServer(SERVER_NAME)
+        client_socket.connectToServer(_server_name())
         if client_socket.waitForConnected(60):
             payload = "\n".join(files_to_open) if files_to_open else "__ACTIVATE__"
             client_socket.write(payload.encode("utf-8"))
@@ -483,8 +488,8 @@ def main():
     if HAS_LOCAL_IPC:
         server = QLocalServer()
         # Olası eski oturumlardan kalan soketi temizle
-        QLocalServer.removeServer(SERVER_NAME)
-        if server.listen(SERVER_NAME):
+        QLocalServer.removeServer(_server_name())
+        if server.listen(_server_name()):
             def handle_client_connection():
                 client = server.nextPendingConnection()
                 if not client:
