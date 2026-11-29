@@ -47,6 +47,8 @@ def test_launch_dmg_uses_open(monkeypatch, tmp_path):
     dmg.write_bytes(b"x")
     calls = []
     monkeypatch.setattr(sys, "platform", "darwin")
+    # Testte bilgisayardaki gerçek çark yardımcısı kapatılmasın
+    monkeypatch.setattr("src.core.drag_wheel_service.stop_helper", lambda *a, **k: False)
     monkeypatch.setattr(updater.subprocess, "Popen", lambda cmd, *a, **k: calls.append(cmd))
     assert updater.launch_installer(str(dmg)) is True
     assert calls == [["open", str(dmg)]]

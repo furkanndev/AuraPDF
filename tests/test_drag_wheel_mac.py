@@ -215,3 +215,51 @@ def test_empty_open_payload_activates_main_window():
     from src.core.drag_wheel_service import build_payload
     assert build_payload("open", []) == "__ACTIVATE__"
     assert build_payload("open", ["/a.pdf"]) == "/a.pdf"
+
+
+def test_stop_helper_terminates_lock_holder(monkeypatch, tmp_path):
+    # Güncelleme kurulmadan önce eski yardımcı kapanmalı (eski kod çalışmaya devam etmesin)
+    import subprocess
+    import time
+    from src.core import drag_wheel_service as svc
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr("src.core.platform.app_support_dir", lambda: str(tmp_path))
+    name = "Local" + chr(92) + "AuraPDF_StopTest_%d" % os.getpid()
+    code = (
+        "import sys, time; sys.path.insert(0, %r)\n"
+        "import src.core.platform as p; p.app_support_dir = lambda: %r\n"
+        "sys.platform = 'darwin'\n"
+        "from src.core import drag_wheel_service as svc\n"
+        "lock = svc._acquire_single_instance_mutex(%r); print('held', flush=True); time.sleep(30)\n"
+    ) % (str(Path(__file__).resolve().parent.parent), str(tmp_path), name)
+    proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    try:
+        assert proc.stdout.readline().strip() == "held"
+        assert svc.helper_running(name) is True
+        assert svc.stop_helper(name) is True
+        proc.wait(timeout=5)
+        time.sleep(0.2)
+        assert svc.helper_running(name) is False
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
+def test_stop_helper_without_helper_is_noop(monkeypatch, tmp_path):
+    from src.core import drag_wheel_service as svc
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr("src.core.platform.app_support_dir", lambda: str(tmp_path))
+    assert svc.stop_helper("Local" + chr(92) + "AuraPDF_None") is False
+
+
+def test_dmg_install_stops_helper_first(monkeypatch, tmp_path):
+    from src.core import updater
+    from src.core import drag_wheel_service as svc
+    dmg = tmp_path / "AuraPDF_2.4.dmg"
+    dmg.write_bytes(b"x")
+    order = []
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(svc, "stop_helper", lambda *a, **k: order.append("stop") or True)
+    monkeypatch.setattr(updater.subprocess, "Popen", lambda cmd, *a, **k: order.append(cmd[0]))
+    updater.launch_installer(str(dmg))
+    assert order == ["stop", "open"]

@@ -516,6 +516,13 @@ def launch_installer(installer_path: str):
             # (shell=True ile cmd.exe üzerinden başlatmaya gerek yok.)
             os.startfile(installer_path)
         elif sys.platform == "darwin":
+            # Eski sürümün çark yardımcısı uygulama değiştirilirken çalışmaya devam etmesin;
+            # yeni sürüm ilk açılışta yardımcıyı kendisi başlatır.
+            try:
+                from src.core.drag_wheel_service import stop_helper
+                stop_helper()
+            except Exception:
+                pass
             # DMG Finder'da açılır; kullanıcı yeni AuraPDF.app'i Applications'a sürükler.
             subprocess.Popen(["open", installer_path])
         else:

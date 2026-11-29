@@ -433,6 +433,25 @@ def _lock_file_path(name: str) -> str:
     return os.path.join(app_support_dir(), f"{safe}.lock")
 
 
+def stop_helper(name: str = TRAY_MUTEX_NAME) -> bool:
+    """macOS: çalışan çark yardımcısını kapatır (güncelleme kurulmadan önce). Kapattıysa True.
+
+    Yardımcının süreç numarası tek örnek kilidinden okunur. Windows'ta kurulum programı yardımcıyı
+    kendisi kapattığı için bir şey yapılmaz."""
+    if sys.platform != "darwin":
+        return False
+    import signal
+    lock = QLockFile(_lock_file_path(name))
+    ok, pid, _host, _app = lock.getLockInfo()
+    if not ok or pid <= 0 or pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except OSError:
+        return False
+
+
 def _acquire_single_instance_mutex(name: str = TRAY_MUTEX_NAME):
     """Yardımcının tek örnek kilidini alır. Başka bir örnek varsa None döner."""
     if sys.platform == "darwin":
