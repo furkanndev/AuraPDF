@@ -2998,7 +2998,10 @@ class AuraSettingsDialog(QDialog):
             self._set_cmb_data(self.cmb_update_freq, saved_freq)
         if hasattr(self, 'txt_github_token'):
             from src.core.secure_store import read_secret
-            self.txt_github_token.setText(read_secret(self.settings, "github_token"))
+            # Yüklenen değer saklanır: kaydederken yalnızca kullanıcı değiştirdiyse yazılır. Böylece
+            # Anahtar Zinciri okunamadığında (boş görünen alan) saklı token silinmez.
+            self._loaded_github_token = read_secret(self.settings, "github_token")
+            self.txt_github_token.setText(self._loaded_github_token)
 
     def _on_tab_preview_toggled(self, checked: bool):
         self.settings.setValue("show_tab_preview", checked)
@@ -3229,8 +3232,11 @@ class AuraSettingsDialog(QDialog):
         if hasattr(self, 'cmb_update_freq'):
             self.settings.setValue("update_frequency", self.cmb_update_freq.currentData())
         if hasattr(self, 'txt_github_token'):
-            from src.core.secure_store import write_secret
-            write_secret(self.settings, "github_token", self.txt_github_token.text().strip())
+            token = self.txt_github_token.text().strip()
+            if token != (getattr(self, "_loaded_github_token", None) or "").strip():
+                from src.core.secure_store import write_secret
+                write_secret(self.settings, "github_token", token)
+                self._loaded_github_token = token
 
 
 # Geriye dönük uyumluluk takma adları (Backward compatibility aliases)

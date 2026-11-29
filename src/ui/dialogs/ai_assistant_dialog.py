@@ -808,7 +808,8 @@ class AuraAiAssistantDialog(QDialog):
 
         txt_k = QLineEdit(dlg)
         txt_k.setEchoMode(QLineEdit.EchoMode.Password)
-        txt_k.setText(GeminiApiClient.get_api_key())
+        loaded_key = GeminiApiClient.get_api_key()
+        txt_k.setText(loaded_key)
         v.addWidget(txt_k)
 
         h_btn = QHBoxLayout()
@@ -817,7 +818,8 @@ class AuraAiAssistantDialog(QDialog):
         btn_save = QPushButton(LanguageManager.tr("ai_settings_save"), dlg)
         btn_save.setIcon(AuraIconFactory.icon_save())
         btn_save.clicked.connect(lambda: (
-            GeminiApiClient.set_api_key(txt_k.text()),
+            # Yalnızca değiştiyse yaz: Anahtar Zinciri okunamadığında boş görünen alan anahtarı silmesin
+            GeminiApiClient.set_api_key(txt_k.text()) if txt_k.text().strip() != loaded_key else None,
             self._update_mode_badge(),
             dlg.accept()
         ))

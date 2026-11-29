@@ -128,3 +128,22 @@ def test_keychain_errors_are_logged(mac, settings, failing_keyring, caplog):
     with caplog.at_level(logging.WARNING, logger="AuraPDF"):
         read_secret(settings, "ai_api_key")
     assert any("Keychain" in r.getMessage() for r in caplog.records)
+
+
+def test_settings_save_keeps_token_when_keychain_read_failed(monkeypatch):
+    # Anahtar Zinciri okunamazsa (kilitli / erişim reddedildi) alan boş görünür; kullanıcı yalnızca
+    # tema değiştirip kaydettiğinde saklı token silinmemeli.
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841 (canlı tutulmalı)
+    from src.core import secure_store as ss
+    from src.ui.dialogs.settings_dialog import AuraSettingsDialog
+    writes = []
+    monkeypatch.setattr(ss, "read_secret", lambda settings, key: "")
+    monkeypatch.setattr(ss, "write_secret", lambda settings, key, value: writes.append((key, value)))
+    dlg = AuraSettingsDialog()
+    dlg._commit_settings()
+    assert ("github_token", "") not in writes
+    dlg.txt_github_token.setText("new-token")
+    dlg._commit_settings()
+    assert ("github_token", "new-token") in writes
+    dlg.close()
