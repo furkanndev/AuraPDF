@@ -130,6 +130,9 @@ def get_ebook_convert_path():
         r"C:\Program Files (x86)\Calibre2\ebook-convert.exe",
         os.path.expandvars(r"%LOCALAPPDATA%\Calibre2\ebook-convert.exe"),
         os.path.expandvars(r"%PROGRAMFILES%\Calibre2\ebook-convert.exe"),
+        # macOS: Calibre PATH'e eklenmez, uygulama paketinin içindedir
+        "/Applications/calibre.app/Contents/MacOS/ebook-convert",
+        os.path.expanduser("~/Applications/calibre.app/Contents/MacOS/ebook-convert"),
     ]
     for c in candidates:
         if os.path.isfile(c):

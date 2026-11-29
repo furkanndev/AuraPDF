@@ -66,3 +66,11 @@ def test_show_in_finder_wording_on_mac(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     for lang in ("tr", "en"):
         assert "Finder" in LanguageManager.TRANSLATIONS[lang]["sidebar_open_containing_folder@mac"]
+
+
+def test_calibre_found_in_mac_app_bundle(monkeypatch):
+    from src.ui.dialogs import toolbox_dialogs as td
+    target = "/Applications/calibre.app/Contents/MacOS/ebook-convert"
+    monkeypatch.setattr(td.shutil, "which", lambda name: None)
+    monkeypatch.setattr(td.os.path, "isfile", lambda p: p == target)
+    assert td.get_ebook_convert_path() == target
