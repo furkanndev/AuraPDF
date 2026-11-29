@@ -27,6 +27,8 @@ from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_theme_palette, get_dialog_theme_stylesheet, apply_dialog_theme, AuraInfoCard, get_current_theme, THEME_PALETTES
 from src.ui.icons import AuraIconFactory
 from src.core.platform.fonts import content_font_family, emoji_font_family, ui_font_family
+from src.core.platform.permissions import PRIVACY_MICROPHONE_URL, request_microphone
+from PyQt6.QtGui import QDesktopServices
 
 
 TABLE_PRESETS = [
@@ -4556,6 +4558,30 @@ class AudioRecordDialog(QDialog):
         return get_theme_palette(self.parent())["text"]
 
     def _start_record(self):
+        # macOS: kayıt, mikrofon izni sonucu bilindikten sonra başlar (Windows'ta hemen)
+        def _on_permission(granted: bool):
+            try:
+                if granted:
+                    self._begin_record()
+                else:
+                    self._on_microphone_denied()
+            except RuntimeError:
+                pass  # izin beklenirken pencere kapatıldı
+        request_microphone(_on_permission)
+
+    def _on_microphone_denied(self):
+        self._set_status(LanguageManager.tr("audio_record_mic_denied_status"), "#f87171")
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(LanguageManager.tr("audio_record_mic_denied_title"))
+        box.setText(LanguageManager.tr("audio_record_mic_denied_msg"))
+        btn_open = box.addButton(LanguageManager.tr("audio_record_open_privacy"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Close)
+        box.exec()
+        if box.clickedButton() is btn_open:
+            QDesktopServices.openUrl(QUrl(PRIVACY_MICROPHONE_URL))
+
+    def _begin_record(self):
         if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
             self.player.stop()
 

@@ -328,6 +328,9 @@ def mac_info_plist_overrides(version: str, min_macos: str) -> dict:
         "NSHighResolutionCapable": True,
         "LSMinimumSystemVersion": min_macos,
         "LSApplicationCategoryType": "public.app-category.productivity",
+        # Sesli not kaydı: açıklama olmadan mikrofona erişen uygulamayı macOS sonlandırır
+        "NSMicrophoneUsageDescription": "AuraPDF, belgelere sesli not kaydetmek için mikrofonu kullanır. "
+                                        "AuraPDF uses the microphone to record voice notes in documents.",
         "CFBundleDocumentTypes": [{
             "CFBundleTypeName": "PDF Document",
             "CFBundleTypeRole": "Editor",
