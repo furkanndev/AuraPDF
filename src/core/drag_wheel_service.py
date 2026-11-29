@@ -460,6 +460,9 @@ def run_tray_app(app) -> int:
     if not drag_wheel_enabled():
         return 0  # kullanıcı özelliği ayarlardan kapatmış
 
+    from src.core import app_filter_guard
+    app_filter_guard.install(app)
+
     # Tek örnek: adlandırılmış mutex. Başka bir süreç (farklı yetkiyle de olsa) tutuyorsa çık.
     mutex = _acquire_single_instance_mutex()
     if mutex is None:

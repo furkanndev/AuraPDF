@@ -331,6 +331,10 @@ def main():
 
     app = QApplication(sys.argv)
 
+    # Bellek temizliği sırasında uygulama olay filtrelerinin çökmesini önle (bkz. app_filter_guard)
+    from src.core import app_filter_guard
+    app_filter_guard.install(app)
+
     # macOS: Finder'dan açılan PDF'ler komut satırıyla değil QFileOpenEvent ile gelir.
     # Toplayıcı hemen kurulur; pencere hazır olana kadar gelen dosyalar sırada bekler.
     file_open_collector = None

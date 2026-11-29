@@ -34,16 +34,10 @@ _seed.sync()
 del _seed
 
 
-import gc  # noqa: E402
+# Uygulamadaki gibi: bellek temizliği sırasında uygulama olay filtreleri ayrılır (çökme önlemi)
+import sys as _sys  # noqa: E402
 
-import pytest  # noqa: E402
+_sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from src.core import app_filter_guard  # noqa: E402
 
-
-@pytest.fixture(autouse=True)
-def _collect_qt_garbage():
-    """Her testin bıraktığı Qt nesnelerini test bitince temizler.
-
-    Onlarca testin çöpü tek seferde toplandığında macOS'ta (offscreen) sip, silinmiş C++
-    nesnelerine dokunup Python'u çökertiyordu (segmentation fault). Test başına toplama bunu önler."""
-    yield
-    gc.collect()
+app_filter_guard.install()
