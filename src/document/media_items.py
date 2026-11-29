@@ -13,6 +13,7 @@ from PyQt6.QtMultimediaWidgets import QVideoWidget
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_theme_palette
 from src.ui.icons import AuraIconFactory
+from src.core.platform.fonts import ui_font_family
 
 
 class ResizeHandle:
@@ -1592,7 +1593,6 @@ _AUDIO_INK = "#0f172a"
 _AUDIO_MUTED = "#64748b"
 _AUDIO_TRACK = "#cbd5e1"
 _AUDIO_ACTIVE = "#4f46e5"
-_AUDIO_FONT = "Segoe UI"
 
 
 def format_audio_time(seconds: float) -> str:
@@ -1608,7 +1608,7 @@ def audio_card_layout(w: float, h: float, time_text: str = "00:00") -> Dict[str,
 
     left = button.right() + 10.0
     right = w - 12.0
-    font = QFont(_AUDIO_FONT)
+    font = QFont(ui_font_family())
     font.setPixelSize(10)
     time_w = QFontMetricsF(font).horizontalAdvance(time_text) + 1.0
 
@@ -1659,7 +1659,7 @@ def paint_audio_card(painter: QPainter, w: float, h: float, title: str, time_tex
         painter.drawPath(tri)
 
     if not rects["title"].isEmpty():
-        font = QFont(_AUDIO_FONT, weight=QFont.Weight.DemiBold)
+        font = QFont(ui_font_family(), weight=QFont.Weight.DemiBold)
         font.setPixelSize(12)
         painter.setFont(font)
         painter.setPen(QColor(_AUDIO_INK))
@@ -1689,7 +1689,7 @@ def paint_audio_card(painter: QPainter, w: float, h: float, title: str, time_tex
             painter.drawRoundedRect(filled, 1.5, 1.5)
             painter.drawEllipse(QPointF(filled.right(), track.center().y()), 4.0, 4.0)
 
-    font = QFont(_AUDIO_FONT)
+    font = QFont(ui_font_family())
     font.setPixelSize(10)
     painter.setFont(font)
     painter.setPen(QColor(_AUDIO_MUTED))

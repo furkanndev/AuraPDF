@@ -26,6 +26,7 @@ def _find_app_icon_path(filename="app_icon.png"):
     return None
 
 from src.ui.icon_glyphs import install_glyph_icons, set_glyph_theme, set_icon_set
+from src.core.platform.fonts import ui_font_family
 
 # --- 5. VEKTÖREL İKON FABRİKASI ---
 class AuraIconFactory:
@@ -154,7 +155,7 @@ class AuraIconFactory:
         p.setBrush(QBrush(QColor("#185abd")))
         p.drawRoundedRect(QRectF(3, 7, 10, 12), 2, 2)
         p.setPen(QColor("#ffffff"))
-        font = QFont("Segoe UI", 8, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 8, QFont.Weight.Bold)
         p.setFont(font)
         p.drawText(QRectF(3, 6, 10, 14), Qt.AlignmentFlag.AlignCenter, "W")
         p.setPen(QPen(QColor("#ffffff"), 1.2))
@@ -766,7 +767,7 @@ class AuraIconFactory:
 
         # "1" symbol
         p.setPen(QPen(QColor("#ffffff")))
-        p.setFont(QFont("Segoe UI", 6, QFont.Weight.Bold))
+        p.setFont(QFont(ui_font_family(), 6, QFont.Weight.Bold))
         p.drawText(QRectF(7.5, 14.0, 11.0, 7.5), Qt.AlignmentFlag.AlignCenter, "1")
 
         p.end()
@@ -959,7 +960,7 @@ class AuraIconFactory:
         p.setBrush(QBrush(QColor("#d24726")))
         p.drawRoundedRect(QRectF(3, 7, 10, 12), 2, 2)
         p.setPen(QColor("#ffffff"))
-        font = QFont("Segoe UI", 8, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 8, QFont.Weight.Bold)
         p.setFont(font)
         p.drawText(QRectF(3, 6, 10, 14), Qt.AlignmentFlag.AlignCenter, "P")
         p.setPen(QPen(QColor("#ffffff"), 1.2))
@@ -977,7 +978,7 @@ class AuraIconFactory:
         p.setBrush(QBrush(QColor("#107c41")))
         p.drawRoundedRect(QRectF(3, 7, 10, 12), 2, 2)
         p.setPen(QColor("#ffffff"))
-        font = QFont("Segoe UI", 8, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 8, QFont.Weight.Bold)
         p.setFont(font)
         p.drawText(QRectF(3, 6, 10, 14), Qt.AlignmentFlag.AlignCenter, "X")
         p.setPen(QPen(QColor("#ffffff"), 1.0))

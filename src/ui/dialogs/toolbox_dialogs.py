@@ -31,6 +31,7 @@ from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_aura_dialog_style, AuraInfoCard, get_theme_palette
 from src.ui.aura_stepper import AuraSpinBox
 from src.ui.icons import AuraIconFactory
+from src.core.platform.fonts import ui_font_family, ui_font_label
 
 
 def get_spinbox_stylesheet(parent=None) -> str:
@@ -5566,7 +5567,7 @@ class PDFWatermarkDialog(QDialog):
         h_font_row.addWidget(QLabel(LanguageManager.tr("watermark_font_family")))
         self.cmb_font_family = QComboBox()
         self.cmb_font_family.addItem("Arial / Helvetica (Sans-Serif)", "arial")
-        self.cmb_font_family.addItem("Segoe UI (Modern Windows)", "segoe")
+        self.cmb_font_family.addItem(ui_font_label(), "segoe")
         self.cmb_font_family.addItem("Calibri (Modern Sans)", "calibri")
         self.cmb_font_family.addItem("Times New Roman (Serif)", "times")
         self.cmb_font_family.addItem("Georgia (Classic Serif)", "georgia")
@@ -6586,7 +6587,7 @@ class PDFWatermarkDialog(QDialog):
             font_key_map = {
                 "helv": "Arial",
                 "arial": "Arial",
-                "segoe": "Segoe UI",
+                "segoe": ui_font_family(),
                 "calibri": "Calibri",
                 "tiro": "Times New Roman",
                 "times": "Times New Roman",

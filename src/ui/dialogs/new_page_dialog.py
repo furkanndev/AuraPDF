@@ -18,6 +18,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_current_theme, THEME_PALETTES
+from src.core.platform.fonts import ui_font_family
 
 
 PAGE_SIZES_PT: Dict[str, Tuple[float, float]] = {
@@ -302,14 +303,14 @@ class TemplatePreviewCard(QFrame):
 
         # 5. Başlık ve Açıklama Yazısı
         text_top = page_y + page_h + (10 if is_landscape else 6)
-        p.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+        p.setFont(QFont(ui_font_family(), 9, QFont.Weight.Bold))
         text_col_raw = self.palette.get("text", "#f1f5f9")
         muted_col_raw = self.palette.get("muted", "#94a3b8")
         title_col = QColor(accent) if self.is_selected else QColor(text_col_raw)
         p.setPen(QPen(title_col))
         p.drawText(QRectF(6, text_top, w - 12, 18), Qt.AlignmentFlag.AlignCenter, self.title_text)
 
-        p.setFont(QFont("Segoe UI", 7, QFont.Weight.Normal))
+        p.setFont(QFont(ui_font_family(), 7, QFont.Weight.Normal))
         desc_col = QColor(accent).lighter(115) if self.is_selected else QColor(muted_col_raw)
         p.setPen(QPen(desc_col))
         p.drawText(QRectF(8, text_top + 18, w - 16, 28), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, self.desc_text)
@@ -361,7 +362,7 @@ class NewPageDialog(QDialog):
             QDialog {{
                 background-color: {bg_col};
                 color: {text_col};
-                font-family: 'Segoe UI', -apple-system, sans-serif;
+                font-family: '{ui_font_family()}', -apple-system, sans-serif;
             }}
             QFrame.card {{
                 background-color: {card_bg};

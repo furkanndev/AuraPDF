@@ -19,6 +19,7 @@ from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme, get_theme_palette, AuraInfoCard
 from src.ui.ui_style import get_checked_tool_css
 from PyQt6.QtWidgets import QStyle
+from src.core.platform.fonts import ui_font_family
 
 # --- 1.5. MODERN HYPERLINK BAĞLANTI DİYALOĞU ---
 class AuraLinkInputDialog(QDialog):
@@ -5207,13 +5208,13 @@ class AuraTabWidget(QTabWidget):
 
             # Başlık
             p.setPen(QColor("#f0f0f0"))
-            p.setFont(QFont("Segoe UI", 15, QFont.Weight.DemiBold))
+            p.setFont(QFont(ui_font_family(), 15, QFont.Weight.DemiBold))
             title_rect = QRectF(0, cy + 25, w, 28)
             p.drawText(title_rect, Qt.AlignmentFlag.AlignCenter, "AuraPDF")
 
             # Açıklama / İpucu
             p.setPen(QColor("#858585"))
-            p.setFont(QFont("Segoe UI", 11))
+            p.setFont(QFont(ui_font_family(), 11))
             hint_rect = QRectF(0, cy + 55, w, 28)
             text = LanguageManager.tr("empty_tab_hint")
             p.drawText(hint_rect, Qt.AlignmentFlag.AlignCenter, text)

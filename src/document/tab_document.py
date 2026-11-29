@@ -30,6 +30,7 @@ from src.ui.cursors import CursorFactory
 from src.ui.widgets import EditableInlineTextItem
 from src.document.media_items import (PDFTableItem, PDFResizableImageItem, PDFAudioItem, PDFVideoItem,
                                        AUDIO_CARD_W, AUDIO_CARD_H, format_audio_time, paint_audio_card)
+from src.core.platform.fonts import emoji_font_family, ui_font_family
 
 
 def apply_smart_dark_invert(pix: fitz.Pixmap, page: fitz.Page, mat: fitz.Matrix) -> None:
@@ -775,7 +776,7 @@ class AuraMeasurementItem(QGraphicsItem):
         data = self.get_measurement_data()
         label_text = f"{data['val_str']}  •  {data['angle_deg']:.1f}°"
 
-        font = QFont("Segoe UI")
+        font = QFont(ui_font_family())
         font.setPixelSize(12)
         font.setBold(True)
         fm = QFontMetrics(font)
@@ -928,7 +929,7 @@ class AuraMeasurementItem(QGraphicsItem):
         painter.drawRoundedRect(badge_rect, 6.0, 6.0)
 
         # Rozet metni
-        badge_font = QFont("Segoe UI")
+        badge_font = QFont(ui_font_family())
         badge_font.setPixelSize(12)
         badge_font.setBold(True)
         painter.setFont(badge_font)
@@ -7428,7 +7429,7 @@ class PDFTabDocument(QWidget):
         p = QPainter(pix)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
-        font = QFont("Segoe UI Emoji", 76)
+        font = QFont(emoji_font_family(), 76)
         p.setFont(font)
         p.drawText(QRectF(0, 0, 140, 140), Qt.AlignmentFlag.AlignCenter, emoji_str)
         p.end()

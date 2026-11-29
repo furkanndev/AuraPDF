@@ -21,6 +21,7 @@ import pymupdf as fitz
 from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import THEME_PALETTES, get_current_theme
+from src.core.platform.fonts import ui_font_family
 
 
 def get_unicode_font_path(font_name: str = "Arial", bold: bool = False, italic: bool = False) -> str:
@@ -569,7 +570,7 @@ def normalize_font_family(fn: str) -> str:
     if "calibri" in fl:
         return "Calibri"
     elif "segoe" in fl:
-        return "Segoe UI"
+        return ui_font_family()
     elif "times" in fl:
         return "Times New Roman"
     elif "verdana" in fl:

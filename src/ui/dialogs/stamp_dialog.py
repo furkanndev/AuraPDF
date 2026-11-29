@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QRectF, QBuffer, QIODevice, QPointF, QDate, QSettin
 
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_dialog_theme
+from src.core.platform.fonts import ui_font_family
 
 
 class AuraStampDialog(QDialog):
@@ -342,7 +343,7 @@ class AuraStampDialog(QDialog):
             p.drawLine(QPointF(24 * scale, 50 * scale), QPointF((260 - 24) * scale, 50 * scale))
 
             # Yazar & Zaman Damgası
-            font_sub = QFont("Segoe UI", int(8.5 * scale), QFont.Weight.Bold)
+            font_sub = QFont(ui_font_family(), int(8.5 * scale), QFont.Weight.Bold)
             p.setFont(font_sub)
             p.setPen(col)
             now_str = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -414,7 +415,7 @@ def render_stamp_png_bytes(text: str, color_hex: str, is_dynamic: bool = False, 
         p.setPen(QPen(col, 1.0 * scale, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(24 * scale, 50 * scale), QPointF((260 - 24) * scale, 50 * scale))
 
-        font_sub = QFont("Segoe UI", int(8.5 * scale), QFont.Weight.Bold)
+        font_sub = QFont(ui_font_family(), int(8.5 * scale), QFont.Weight.Bold)
         p.setFont(font_sub)
         p.setPen(col)
         now_str = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -434,7 +435,7 @@ def render_date_stamp_bytes(text: Optional[str] = None, color_hex: str = "#0f172
     if not text:
         text = datetime.datetime.now().strftime("%d.%m.%Y")
     scale = 2.0
-    font = QFont("Segoe UI", int(15 * scale), QFont.Weight.Medium)
+    font = QFont(ui_font_family(), int(15 * scale), QFont.Weight.Medium)
     from PyQt6.QtGui import QFontMetrics
     fm = QFontMetrics(font)
     text_w = fm.horizontalAdvance(text) + int(16 * scale)
@@ -623,7 +624,7 @@ class DateStampDialog(QDialog):
             pass
 
     def _render_pixmap(self, text: str, col: QColor, scale: float = 2.0) -> QPixmap:
-        font = QFont("Segoe UI", int(15 * scale), QFont.Weight.Medium)
+        font = QFont(ui_font_family(), int(15 * scale), QFont.Weight.Medium)
         from PyQt6.QtGui import QFontMetrics
         fm = QFontMetrics(font)
         text_w = fm.horizontalAdvance(text) + int(16 * scale)

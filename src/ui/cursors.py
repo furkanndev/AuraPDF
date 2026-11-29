@@ -2,6 +2,7 @@ from PyQt6.QtGui import (QCursor, QImage, QPixmap, QPainter, QColor, QPen, QBrus
                           QRadialGradient, QLinearGradient, QPainterPath, QPolygonF, QFont)
 from PyQt6.QtCore import Qt, QPointF, QRectF, QSettings
 from typing import Optional, Union
+from src.core.platform.fonts import ui_font_family
 
 # --- KULLANICI HAZIR İMLEÇ SETLERİ (CURSOR STYLE PRESETS) ---
 CURSOR_PRESETS = {
@@ -1474,7 +1475,7 @@ class CursorFactory:
         p.setBrush(QBrush(ptr_col))
         p.drawPath(badge)
 
-        p.setFont(QFont("Segoe UI", 6, QFont.Weight.Bold))
+        p.setFont(QFont(ui_font_family(), 6, QFont.Weight.Bold))
         p.setPen(QColor("#FFFFFF"))
         p.drawText(QRectF(9.0, 12.0, 18.0, 10.0), Qt.AlignmentFlag.AlignCenter, "YOU")
 

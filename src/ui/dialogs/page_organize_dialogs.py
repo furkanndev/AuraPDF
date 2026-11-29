@@ -23,6 +23,7 @@ from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme
 from src.ui.aura_stepper import AuraSpinBox
+from src.core.platform.fonts import ui_font_family
 
 
 def apply_page_labels_to_doc(
@@ -764,7 +765,7 @@ class CropPreviewWidget(QWidget):
         cw_pt = max(5.0, self._page_w - self.left_margin - self.right_margin)
         ch_pt = max(5.0, self._page_h - self.top_margin - self.bottom_margin)
         badge_text = f"{cw_pt:.0f} × {ch_pt:.0f} pt"
-        font = QFont("Segoe UI", 9, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 9, QFont.Weight.Bold)
         painter.setFont(font)
         fm = painter.fontMetrics()
         tw = fm.horizontalAdvance(badge_text) + 14

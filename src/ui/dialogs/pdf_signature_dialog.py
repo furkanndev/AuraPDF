@@ -24,6 +24,7 @@ from PyQt6.QtGui import (
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_theme_palette, apply_dialog_theme
 from src.ui.icons import AuraIconFactory
+from src.core.platform.fonts import script_font_family, ui_font_family
 
 
 class SignatureCanvasWidget(QWidget):
@@ -207,10 +208,10 @@ class PDFSignatureDialog(QDialog):
 
     def _init_ui(self):
         extra_css = """
-            QDialog { font-family: 'Segoe UI', -apple-system, sans-serif; }
+            QDialog { font-family: '__UI_FONT__', -apple-system, sans-serif; }
             QPushButton#ActionBtn { border-radius: 6px; padding: 6px 14px; min-height: 26px; }
             QCheckBox { font-size: 12px; spacing: 8px; }
-        """
+        """.replace("__UI_FONT__", ui_font_family())
         apply_dialog_theme(self, self.parent(), extra_css=extra_css)
 
         layout = QVBoxLayout(self)
@@ -363,7 +364,7 @@ class PDFSignatureDialog(QDialog):
 
         all_fonts = QFontDatabase.families()
         script_candidates = [
-            "Segoe Script", "Lucida Handwriting", "Brush Script MT", 
+            script_font_family(), "Lucida Handwriting", "Brush Script MT", 
             "Mistral", "Freestyle Script", "Monotype Corsiva", 
             "Comic Sans MS", "Gabriola", "Georgia"
         ]
@@ -443,7 +444,7 @@ class PDFSignatureDialog(QDialog):
 
     def _update_type_preview(self):
         text = self.txt_type_name.text().strip() or LanguageManager.tr("sign_type_sample")
-        font_family = self.cmb_font.currentData() or "Segoe Script"
+        font_family = self.cmb_font.currentData() or script_font_family()
         color_hex = getattr(self, 'selected_type_color', '#0d47a1')
 
         pix = QPixmap(480, 140)
@@ -569,7 +570,7 @@ class PDFSignatureDialog(QDialog):
         elif tab_idx == 1:
             text = self.txt_type_name.text().strip()
             if text:
-                font_family = self.cmb_font.currentData() or "Segoe Script"
+                font_family = self.cmb_font.currentData() or script_font_family()
                 color_hex = getattr(self, 'selected_type_color', '#0d47a1')
 
                 font = QFont(font_family, 36)

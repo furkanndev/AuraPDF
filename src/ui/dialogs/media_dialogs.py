@@ -26,6 +26,7 @@ from PyQt6.QtSvg import QSvgRenderer
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import get_theme_palette, get_dialog_theme_stylesheet, apply_dialog_theme, AuraInfoCard, get_current_theme, THEME_PALETTES
 from src.ui.icons import AuraIconFactory
+from src.core.platform.fonts import emoji_font_family, ui_font_family
 
 
 TABLE_PRESETS = [
@@ -174,8 +175,8 @@ class TablePreviewWidget(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
         font_sz = max(7, int(min(row_h * 0.38, col_w * 0.22, 10)))
-        font = QFont("Segoe UI", font_sz)
-        header_font = QFont("Segoe UI", font_sz, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), font_sz)
+        header_font = QFont(ui_font_family(), font_sz, QFont.Weight.Bold)
 
         for r in range(self.rows):
             is_hdr = (r == 0 and self.has_header)
@@ -840,7 +841,7 @@ class TableStyleDialog(QDialog):
         lbl_fam = QLabel(LanguageManager.tr("watermark_font_family"))
         lbl_fam.setStyleSheet(" font-weight: 600; border: none; background: transparent;")
         self.cmb_font = QComboBox()
-        self.cmb_font.addItems(["Arial", "Times New Roman", "Courier New", "Segoe UI", "Calibri", "Georgia", "Verdana", "Tahoma"])
+        self.cmb_font.addItems(["Arial", "Times New Roman", "Courier New", ui_font_family(), "Calibri", "Georgia", "Verdana", "Tahoma"])
         self.cmb_font.setStyleSheet("""
             QComboBox {
                 background-color: #0f172a;
@@ -1624,7 +1625,7 @@ class EmojiDragButton(QPushButton):
         pix = QPixmap(56, 56)
         pix.fill(Qt.GlobalColor.transparent)
         p = QPainter(pix)
-        p.setFont(QFont("Segoe UI Emoji", 30))
+        p.setFont(QFont(emoji_font_family(), 30))
         p.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, self.emoji_char)
         p.end()
         return pix
@@ -3717,7 +3718,7 @@ class AudioWaveformVisualizer(QWidget):
         painter.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 8.0, 8.0)
 
         # Durum rozeti / başlığı
-        painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+        painter.setFont(QFont(ui_font_family(), 9, QFont.Weight.Bold))
         if self.mode == self.MODE_RECORDING:
             if self.blink_state:
                 painter.setPen(Qt.PenStyle.NoPen)

@@ -36,6 +36,7 @@ from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme
 from src.ui.ui_style import STYLE_THEME_COLORS
+from src.core.platform.fonts import ui_font_family
 
 # Global önbellek: son açılan PDF dosyalarının metaverilerini (mtime -> sayfa sayısı, boyut) saklar
 _RECENT_FILE_INFO_CACHE: Dict[str, Any] = {}
@@ -6835,7 +6836,7 @@ class OrganizePagesListWidget(QListWidget):
 
             if len(items) > 1:
                 badge_text = f"+{len(items)}"
-                p.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+                p.setFont(QFont(ui_font_family(), 9, QFont.Weight.Bold))
                 badge_w = 34
                 badge_h = 22
                 badge_rect = QRectF(pix.width() - badge_w - 4, 4, badge_w, badge_h)
@@ -6951,7 +6952,7 @@ class OrganizePagesListWidget(QListWidget):
 
             # 4. Yüzen bilgilendirme rozeti (Floating Tooltip Pill)
             badge_text = LanguageManager.tr("organize_drop_insert_before", target=target_row + 1) if is_before else LanguageManager.tr("organize_drop_insert_after", target=target_row)
-            font = QFont("Segoe UI", 9, QFont.Weight.Bold)
+            font = QFont(ui_font_family(), 9, QFont.Weight.Bold)
             painter.setFont(font)
             fm = painter.fontMetrics()
             tw = fm.horizontalAdvance(badge_text) + 16

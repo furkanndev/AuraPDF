@@ -14,6 +14,7 @@ from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 
 from src.ui.ui_style import STYLE_THEME_SPECS, get_ink_color, get_ink_tint
+from src.core.platform.fonts import ui_font_family
 
 # --- 0. POPUP TEMA ŞABLONLARI ---
 POPUP_THEME_SPECS = {
@@ -927,7 +928,7 @@ class TextSettingsPopup(BaseSettingsPopup):
 
         # --- YAZI TİPİ BÖLÜMÜ ---
         self.cmb_family = QComboBox()
-        self.cmb_family.addItems(["Arial", "Times New Roman", "Courier New", "Segoe UI", "Calibri", "Georgia", "Verdana"])
+        self.cmb_family.addItems(["Arial", "Times New Roman", "Courier New", ui_font_family(), "Calibri", "Georgia", "Verdana"])
         self.cmb_family.currentTextChanged.connect(self._on_family_change)
         layout.addWidget(self.cmb_family)
 
@@ -2411,7 +2412,7 @@ class AuraValueSlider(QSlider):
         p.drawEllipse(QPointF(thumb_x, h / 2.0), thumb_r, thumb_r)
 
         p.setPen(QPen(QColor("#0f172a") if self.theme_thumb.lightness() > 140 else QColor("#ffffff")))
-        font = QFont("Segoe UI", 9, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 9, QFont.Weight.Bold)
         p.setFont(font)
         p.drawText(QRectF(thumb_x - thumb_r, h / 2.0 - thumb_r, thumb_r * 2.0, thumb_r * 2.0), 
                    Qt.AlignmentFlag.AlignCenter, str(self.value()))
@@ -2529,7 +2530,7 @@ class AuraOpacitySlider(QSlider):
         lum = (r * 299 + g * 587 + b * 114) / 1000
         txt_col = QColor("#0f172a") if lum > 175 else QColor("#ffffff")
         p.setPen(QPen(txt_col))
-        font = QFont("Segoe UI", 9, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 9, QFont.Weight.Bold)
         p.setFont(font)
         p.drawText(QRectF(thumb_x - thumb_r, h / 2.0 - thumb_r, thumb_r * 2.0, thumb_r * 2.0),
                    Qt.AlignmentFlag.AlignCenter, str(self.value()))
@@ -5725,7 +5726,7 @@ class AuraStampPalettePopup(BaseSettingsPopup):
             p.setPen(QPen(col, 0.8 * scale, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(18 * scale, 40 * scale), QPointF((220 - 18) * scale, 40 * scale))
 
-            font_sub = QFont("Segoe UI", int(7.0 * scale), QFont.Weight.Bold)
+            font_sub = QFont(ui_font_family(), int(7.0 * scale), QFont.Weight.Bold)
             p.setFont(font_sub)
             p.setPen(col)
             import datetime

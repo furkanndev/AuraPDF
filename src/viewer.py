@@ -39,6 +39,7 @@ from src.ui.aura_views import (
     AuraLeftSidebar, HomeDashboardWorkspace, FloatingQuickToolsCapsule,
     AuraPinnedQuickToolsBar, AuraSecondaryDocPane
 )
+from src.core.platform.fonts import ui_font_family
 
 
 class EditableZoomWidget(QWidget):
@@ -3063,7 +3064,7 @@ class AuraPDFViewer(QMainWindow):
                 date_str = datetime.now().strftime("%d.%m.%Y")
 
             from PyQt6.QtGui import QFontMetrics
-            font = QFont("Segoe UI", 16, QFont.Weight.Medium)
+            font = QFont(ui_font_family(), 16, QFont.Weight.Medium)
             fm = QFontMetrics(font)
             txt_w = max(100, fm.horizontalAdvance(date_str) + 24)
             txt_h = max(36, fm.height() + 12)

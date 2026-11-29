@@ -394,3 +394,24 @@ class ReportedIssueGuardTests(unittest.TestCase):
     def test_wheel_settings_button_uses_themed_style(self):
         text = _read("src", "ui", "dialogs", "settings_dialog.py")
         self.assertIn('self.btn_drag_wheel_cfg.setObjectName("SecondaryBtn")', text)
+
+
+class PlatformFontGuardTests(unittest.TestCase):
+    """Windows'a özel Segoe fontları yalnızca platform font modülünden gelmeli (macOS'ta yoklar)."""
+
+    # ui_style.py: Segoe adını yalnızca stil sayfasındaki font-family bildirimini bulmak için arar.
+    ALLOWED = {
+        os.path.join("src", "core", "platform", "fonts.py"),
+        os.path.join("src", "ui", "ui_style.py"),
+    }
+
+    def test_segoe_only_in_fonts_module(self):
+        hits = []
+        for path in list(_iter_py_files()) + [os.path.join(ROOT, "main.py")]:
+            rel = os.path.relpath(path, ROOT)
+            if rel in self.ALLOWED:
+                continue
+            with open(path, encoding="utf-8") as f:
+                if "Segoe" in f.read():
+                    hits.append(rel)
+        self.assertEqual(hits, [])

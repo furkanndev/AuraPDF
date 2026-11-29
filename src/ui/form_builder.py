@@ -12,6 +12,7 @@ import fitz
 from src.core.i18n import LanguageManager
 from src.ui.icons import AuraIconFactory
 from src.ui.dialog_theme import apply_dialog_theme
+from src.core.platform.fonts import ui_font_family
 
 
 class FormResizeHandle:
@@ -347,7 +348,7 @@ class AuraFormFieldDesignerItem(QGraphicsItem):
 
         elif self.field_type == "text":
             display_txt = str(self.field_value if self.field_value else self.field_name)
-            painter.setFont(QFont("Segoe UI", 9))
+            painter.setFont(QFont(ui_font_family(), 9))
             painter.setPen(QPen(QColor(15, 23, 42, 220) if self.field_value else QColor(100, 116, 139, 200)))
             content_rect = f_rect.adjusted(6, 2, -6, -2)
             align = Qt.AlignmentFlag.AlignLeft | (Qt.AlignmentFlag.AlignTop if self.is_multiline else Qt.AlignmentFlag.AlignVCenter)
@@ -355,7 +356,7 @@ class AuraFormFieldDesignerItem(QGraphicsItem):
 
         elif self.field_type == "combobox":
             cur_txt = str(self.field_value or (self.choices[0] if self.choices else self.field_name))
-            painter.setFont(QFont("Segoe UI", 9))
+            painter.setFont(QFont(ui_font_family(), 9))
             painter.setPen(QPen(QColor(15, 23, 42, 220) if self.field_value else QColor(100, 116, 139, 200)))
             content_rect = f_rect.adjusted(6, 2, -22, -2)
             painter.drawText(content_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, cur_txt)
@@ -375,7 +376,7 @@ class AuraFormFieldDesignerItem(QGraphicsItem):
             line_y = self.h - 10.0
             painter.drawLine(QPointF(8.0, line_y), QPointF(self.w - 8.0, line_y))
             painter.setPen(QPen(border_col))
-            painter.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
+            painter.setFont(QFont(ui_font_family(), 9, QFont.Weight.DemiBold))
             painter.drawText(f_rect.adjusted(6, 2, -6, -12), Qt.AlignmentFlag.AlignCenter, LanguageManager.tr("form_field_signature"))
 
         # 4. Yeterince geniş/yüksek alanlarda sağ üstte rozet etiketi göster
@@ -388,7 +389,7 @@ class AuraFormFieldDesignerItem(QGraphicsItem):
                 "signature": "✍"
             }.get(self.field_type, "F")
             tag_text = f"[{type_abbr}] {self.field_name}"
-            font = QFont("Segoe UI", 7, QFont.Weight.Bold)
+            font = QFont(ui_font_family(), 7, QFont.Weight.Bold)
             painter.setFont(font)
             fm = QFontMetrics(font)
             tw = min(fm.horizontalAdvance(tag_text) + 8.0, self.w - 8.0)
@@ -424,7 +425,7 @@ class AuraFormFieldGhostItem(QGraphicsItem):
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
         self._tag_text = LanguageManager.tr("form_click_to_place")
-        font = QFont("Segoe UI", 8, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 8, QFont.Weight.Bold)
         fm = QFontMetrics(font)
         self._pill_tw = max(180.0, float(fm.horizontalAdvance(self._tag_text) + 20.0))
 
@@ -460,7 +461,7 @@ class AuraFormFieldGhostItem(QGraphicsItem):
             painter.setBrush(QBrush(QColor(255, 255, 255, 200)))
             painter.drawEllipse(rb_rect)
         elif self.field_type == "text":
-            painter.setFont(QFont("Segoe UI", 9))
+            painter.setFont(QFont(ui_font_family(), 9))
             painter.setPen(QPen(QColor(2, 132, 199, 180)))
             painter.drawText(f_rect.adjusted(6, 2, -6, -2), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, LanguageManager.tr("form_field_text"))
 
@@ -471,7 +472,7 @@ class AuraFormFieldGhostItem(QGraphicsItem):
         painter.setBrush(QBrush(QColor(15, 23, 42, 225)))
         painter.drawRoundedRect(pill_rect, 8.0, 8.0)
 
-        font = QFont("Segoe UI", 8, QFont.Weight.Bold)
+        font = QFont(ui_font_family(), 8, QFont.Weight.Bold)
         painter.setFont(font)
         painter.setPen(QPen(QColor("#ffffff")))
         painter.drawText(pill_rect, Qt.AlignmentFlag.AlignCenter, self._tag_text)

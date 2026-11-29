@@ -31,6 +31,7 @@ from src.core.shortcut_helper import (
 from src.ui.icon_glyphs import ICON_SETS, get_icon_set, glyph_icon, restore_icon_set, set_icon_set
 from src.ui.icons import AuraIconFactory
 from src.ui.cursors import CursorFactory, CURSOR_PRESETS
+from src.core.platform.fonts import ui_font_family
 
 FLOATING_TOOLBAR_ITEMS_META = {
     "select": ("tb_item_cursor", AuraIconFactory.icon_cursor),
@@ -235,7 +236,7 @@ class CursorPreviewBox(QFrame):
         kind = mark["kind"]
         if kind == "text":
             p.setPen(QColor(self.INK_COLORS[side]))
-            p.setFont(QFont("Segoe UI", 12))
+            p.setFont(QFont(ui_font_family(), 12))
             p.drawText(pts[0], LanguageManager.tr("prev_tool_text"))
             return
         if kind == "selection":
@@ -274,7 +275,7 @@ class CursorPreviewBox(QFrame):
         p.fillRect(QRectF(mid, 0, mid, h), QColor(self.SIDE_COLORS[1]))
 
         # Sayfa adları
-        p.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+        p.setFont(QFont(ui_font_family(), 9, QFont.Weight.Bold))
         p.setPen(QColor("#334155"))
         p.drawText(QRectF(15, 10, mid - 30, 18), Qt.AlignmentFlag.AlignLeft, LanguageManager.tr("cursor_preview_light"))
         p.setPen(QColor("#f1f5f9"))
