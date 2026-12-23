@@ -24,7 +24,8 @@ from src.ui.icons import AuraIconFactory
 from src.ui.animations import AuraMotion, crossfade_window
 from src.ui.cursors import CursorFactory
 from src.ui.ui_style import (get_panel_layout, STYLE_LAYOUTS, STYLE_PAGE_CONTROL_PALETTES, STYLE_THEME_SPECS, active_style,
-                             apply_interface_style, get_style_css, resolve_theme_for_style)
+                             apply_interface_style, get_style_css, prime_startup_colors,
+                             resolve_theme_for_style, startup_styling)
 from src.ui.widgets import (AuraTabWidget,
                             ThumbnailsDock, AuraSearchBar, FullscreenSlideToolbar,
                             FullscreenReadingHUD)
@@ -262,6 +263,18 @@ class AuraPDFViewer(QMainWindow):
         saved_lang = settings.value("language", "tr")
         LanguageManager.set_language(saved_lang)
 
+        # Varsayılan görünüm teması gri olsun (Sürüm göçü)
+        th_version = settings.value("app_theme_default_version", 0, type=int)
+        if th_version < 4 or not settings.contains("app_theme"):
+            saved_th = settings.value("app_theme", "gray")
+            if th_version < 4 or saved_th in ("light", "dark"):
+                settings.setValue("app_theme", "gray")
+            settings.setValue("app_theme_default_version", 4)
+        # Tema renkleri bileşenler kurulmadan önce bilinsin; yoksa her bileşen önce renksiz
+        # stillenir, tema uygulanırken tümü baştan işlenir (açılışı yavaşlatır).
+        startup_theme = resolve_theme_for_style(settings.value("app_theme", "gray"))
+        prime_startup_colors(get_aura_theme_colors(startup_theme))
+
         self.setWindowTitle(LanguageManager.tr("app_title"))
         self.app_icon = AuraIconFactory.icon_app()
         self.setWindowIcon(self.app_icon)
@@ -272,7 +285,6 @@ class AuraPDFViewer(QMainWindow):
         # Ctrl basılıyken PDF sürüklenince açılan eylem tekerleği (birleştir / böl / dönüştür)
         from src.ui.drag_wheel import DragWheelController
         self._drag_wheel = DragWheelController(self)
-        QApplication.instance().installEventFilter(self._drag_wheel)
         self.media_picker = None
         self.current_tool = 'select'
         self.selection_shape_mode = 'rect'
@@ -302,25 +314,20 @@ class AuraPDFViewer(QMainWindow):
         self.file_watcher = QFileSystemWatcher(self)
         self.file_watcher.fileChanged.connect(self._on_watched_file_changed)
 
-        self._init_popups()
-        self._init_docks()
-        self._init_tool_controls()
-        self._init_aura_ui()
-        self._init_shortcuts()
-        # Varsayılan görünüm teması gri olsun (Sürüm göçü)
-        th_version = settings.value("app_theme_default_version", 0, type=int)
-        if th_version < 4 or not settings.contains("app_theme"):
-            saved_th = settings.value("app_theme", "gray")
-            if th_version < 4 or saved_th in ("light", "dark"):
-                settings.setValue("app_theme", "gray")
-            settings.setValue("app_theme_default_version", 4)
-        self.apply_theme(settings.value("app_theme", "gray"))
-        self.retranslate_ui()
-        self.update_viewport_cursor()
+        with startup_styling():
+            self._init_popups()
+            self._init_docks()
+            self._init_tool_controls()
+            self._init_aura_ui()
+            self._init_shortcuts()
+            self.apply_theme(settings.value("app_theme", "gray"))
+            self.retranslate_ui()
+            self.update_viewport_cursor()
 
         # Olay filtresini arayüz tamamen kurulduktan sonra bağla
         app_inst = QApplication.instance()
         if app_inst:
+            app_inst.installEventFilter(self._drag_wheel)
             app_inst.installEventFilter(self)
 
         # Oturumu Geri Yükle

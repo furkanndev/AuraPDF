@@ -6,6 +6,7 @@ hareket profillerini tek noktada tanımlar.
 """
 
 import re
+from contextlib import contextmanager
 from typing import Dict, List, Optional
 
 from PyQt6.QtCore import QSettings
@@ -166,6 +167,9 @@ _classic_family = None
 _raw_setter = None
 _progress_hook = None
 _restyle_skip = None
+_skip_unchanged = False
+_shape_cache: Dict[tuple, str] = {}
+_SHAPE_CACHE_LIMIT = 2048
 _RADIUS = re.compile(r"(border(?:-(?:top|bottom)-(?:left|right))?-radius:\s*)(\d+(?:\.\d+)?)px")
 _PADDING = re.compile(r"(?<![-\w])(padding:\s*)((?:\d+(?:\.\d+)?px\s*){1,4})")
 _FAMILY = re.compile(r"font-family:[^;}]*(?:Segoe|Inter|system-ui|sans-serif)[^;}]*")
@@ -249,10 +253,22 @@ def recolor_stylesheet(css: str, colors: dict) -> str:
 
 
 def shape_stylesheet(css: str, style: str = "") -> str:
-    """Bileşenin kendi stil kodundaki renk, köşe, boşluk ve yazı tipini arayüze uyarlar."""
+    """Bileşenin kendi stil kodundaki renk, köşe, boşluk ve yazı tipini arayüze uyarlar.
+
+    Aynı düğme stili yüzlerce kez geçtiği için sonuç saklanır; renkler değişince önbellek boşaltılır."""
     style = style or active_style()
     if not css:
         return css
+    key = (css, style)
+    shaped = _shape_cache.get(key)
+    if shaped is None:
+        if len(_shape_cache) >= _SHAPE_CACHE_LIMIT:
+            _shape_cache.clear()
+        shaped = _shape_cache[key] = _shape_stylesheet(css, style)
+    return shaped
+
+
+def _shape_stylesheet(css: str, style: str) -> str:
     if _active_colors and (style != DEFAULT_STYLE or _is_light_surface(_active_colors)):
         css = recolor_stylesheet(css, _active_colors)
     if style == DEFAULT_STYLE:
@@ -286,11 +302,39 @@ def install_stylesheet_shaper():
 
     def set_shaped(widget, css):
         widget.setProperty(_RAW_PROPERTY, css)
-        _raw_setter(widget, shape_stylesheet(css))
+        shaped = shape_stylesheet(css)
+        if not (_skip_unchanged and shaped == QWidget.styleSheet(widget)):
+            _raw_setter(widget, shaped)
         if _progress_hook:
             _progress_hook()
 
     QWidget.setStyleSheet = set_shaped
+
+
+def prime_startup_colors(colors: dict) -> None:
+    """İlk pencere kurulmadan önce stil kodlarının uyarlanacağı tema renklerini belirler.
+
+    Yalnızca süreçteki ilk pencerede etkilidir. Yazı tipi ve ikon çizimi değişmez; onları
+    apply_interface_style yönetir."""
+    global _active_colors
+    if not _active_colors:
+        active_style()
+        _active_colors = colors
+        _shape_cache.clear()
+
+
+@contextmanager
+def startup_styling():
+    """Ana pencere kurulurken bileşene zaten uygulanmış olan stilin yeniden uygulanmasını atlar.
+
+    Kurulumda paneller aynı stili birkaç kez alır ve Qt her seferinde tüm alt bileşenleri yeniden
+    işler. Kurulum dışında atlanmaz: dinamik özelliği değişen bileşen aynı stille yenilenebilir."""
+    global _skip_unchanged
+    previous, _skip_unchanged = _skip_unchanged, True
+    try:
+        yield
+    finally:
+        _skip_unchanged = previous
 
 
 def set_progress_hook(hook, skip=None) -> None:
@@ -310,6 +354,8 @@ def apply_interface_style(colors: Optional[dict] = None) -> bool:
     _active_style = style
     if colors is not None:
         _active_colors = colors
+    if changed:
+        _shape_cache.clear()
     set_glyph_style(style)
     app = QApplication.instance()
     if app is None or not changed:
