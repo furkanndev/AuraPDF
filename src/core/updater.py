@@ -20,7 +20,7 @@ from PyQt6.QtCore import QThread, pyqtSignal, QSettings
 
 from src.core.i18n import LanguageManager
 
-CURRENT_VERSION = "Pro v2.3.3"
+CURRENT_VERSION = "Pro v2.3.4"
 GITHUB_REPO = "furkanndev/AuraPDF"
 
 
