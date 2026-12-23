@@ -9029,10 +9029,7 @@ class PDFTabDocument(QWidget):
         # Seçili nesneleri Kopyalama (Ctrl+C) ve Yapıştırma (Ctrl+V)
         if event.type() == QEvent.Type.KeyPress and (event.modifiers() & Qt.KeyboardModifier.ControlModifier):
             if event.key() == Qt.Key.Key_C:
-                if self.copy_selected_item():
-                    return True
-                elif getattr(self, 'selected_text', ''):
-                    self.copy_selected_text()
+                if self.copy_current_selection():
                     return True
             elif event.key() == Qt.Key.Key_V:
                 active_txt = getattr(self, 'active_text_item', None)
@@ -9766,6 +9763,21 @@ class PDFTabDocument(QWidget):
         chosen = menu.exec(global_pos)
         if chosen == act_paste:
             self.paste_copied_item(pos=scene_pos)
+
+    def copy_current_selection(self) -> bool:
+        """Ctrl+C: fareyle seçilmiş belge metnini, yoksa seçili nesneyi panoya kopyalar.
+
+        Metin önceliklidir; çünkü copy_selected_item seçim yokken son kullanılan metin kutusuna
+        döner ve ekranda işaretli metnin yerine onu kopyalardı. Seçim aracında bir nesneye
+        tıklamak metin seçimini temizler; diğer araçlarda açıkça seçilen nesne önce gelir."""
+        if getattr(self, 'selected_text', '').strip():
+            tool = getattr(self.main_window, 'current_tool', 'select')
+            item_selected = tool != 'select' and self.scene and any(
+                self.get_item_copy_data(it) for it in self.scene.selectedItems())
+            if not item_selected:
+                self.copy_selected_text()
+                return True
+        return self.copy_selected_item()
 
     def copy_selected_text(self):
         if self.selected_text:

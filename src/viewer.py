@@ -792,7 +792,7 @@ class AuraPDFViewer(QMainWindow):
                     if cur.hasSelection():
                         QApplication.clipboard().setText(cur.selectedText())
                         return
-            doc.copy_selected_item()
+            doc.copy_current_selection()
 
     def paste_copied_item(self):
         focus_w = QApplication.focusWidget()
