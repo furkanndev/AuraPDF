@@ -49,5 +49,11 @@ component is governed by its own license.
    pdf2docx (GPL-3.0), python-docx (MIT), python-pptx (MIT), openpyxl (MIT),
    Pillow (MIT-CMU), onnxruntime (MIT), rapidocr-onnxruntime (Apache-2.0)
 
+5) PP-OCRv5 Latin tanıma modeli / PP-OCRv5 Latin recognition model
+   Dosya / File    : assets/ocr/latin_PP-OCRv5_rec_mobile.onnx
+   Kaynak / Source : https://github.com/PaddlePaddle/PaddleOCR
+                     (ONNX: https://github.com/RapidAI/RapidOCR)
+   Lisans / License: Apache License 2.0
+
 Lisansların tam metinleri ilgili projelerin depolarında bulunur.
 Full license texts are available in each project's repository.

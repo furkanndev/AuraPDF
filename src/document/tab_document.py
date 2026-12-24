@@ -999,6 +999,7 @@ class PDFTabDocument(QWidget):
         self.page_positions: Dict[int, Dict[str, Any]] = {}
         self.drawings: List[Dict[str, Any]] = []
         self.undo_stack: List[Dict[str, Any]] = []
+        self.signed_overwrite_ok = False  # imzalı dosyanın üzerine yazma onayı (bkz. viewer._perform_save)
         self.redo_stack: List[Dict[str, Any]] = []
         self.is_modified = (file_path is None)
         self.save_undo_index = 0
@@ -6217,6 +6218,7 @@ class PDFTabDocument(QWidget):
             if self.doc and not getattr(self.doc, 'is_closed', False):
                 self.doc.close()
             self.doc = fitz.open("pdf", b)
+            self.signed_overwrite_ok = False
             for d in self.drawings:
                 it = d.get("item_ref")
                 if it and it.scene() == self.scene:

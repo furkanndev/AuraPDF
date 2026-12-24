@@ -15,6 +15,7 @@ from PyQt6.QtGui import (QIntValidator, QShortcut, QKeySequence, QColor, QPen, Q
 from PyQt6.QtCore import Qt, QPoint, QSettings, QTimer, QEvent, QFileSystemWatcher, pyqtSignal
 
 from src.core.i18n import LanguageManager
+from src.core.pdf_signatures import has_digital_signature
 from src.core.shortcut_helper import (
     is_mouse_shortcut,
     parse_mouse_shortcut,
@@ -5104,7 +5105,26 @@ class AuraPDFViewer(QMainWindow):
         """Belgeyi yeni bir dosya adı/konumu seçerek kaydeder (Farklı Kaydet / Ctrl+Shift+S)."""
         self._perform_save(save_as=True)
 
-    def _perform_save(self, save_as: bool = False):
+    def _ask_signed_overwrite(self, filename: str) -> str:
+        """İmzalı dosyanın üzerine yazmadan önce sorar. Döner: 'copy', 'overwrite' veya 'cancel'."""
+        msg_box = QMessageBox(self)
+        from src.ui.dialog_theme import apply_dialog_theme
+        apply_dialog_theme(msg_box, self)
+        msg_box.setIcon(QMessageBox.Icon.Warning)
+        msg_box.setWindowTitle(LanguageManager.tr("signed_save_title"))
+        msg_box.setText(LanguageManager.tr("signed_save_text", filename=filename))
+        btn_copy = msg_box.addButton(LanguageManager.tr("signed_save_copy_btn"), QMessageBox.ButtonRole.AcceptRole)
+        btn_overwrite = msg_box.addButton(LanguageManager.tr("signed_save_overwrite_btn"), QMessageBox.ButtonRole.DestructiveRole)
+        btn_cancel = msg_box.addButton(LanguageManager.tr("cancel"), QMessageBox.ButtonRole.RejectRole)
+        msg_box.setDefaultButton(btn_copy)
+        msg_box.setEscapeButton(btn_cancel)
+        msg_box.exec()
+        clicked = msg_box.clickedButton()
+        if clicked == btn_copy:
+            return "copy"
+        return "overwrite" if clicked == btn_overwrite else "cancel"
+
+    def _perform_save(self, save_as: bool = False, as_copy: bool = False):
         if not (tab_doc := self.get_current_tab_doc()) or tab_doc.doc is None or len(tab_doc.doc) == 0:
             return QMessageBox.warning(self, LanguageManager.tr("warning"), LanguageManager.tr("no_pdf_save"))
 
@@ -5112,6 +5132,8 @@ class AuraPDFViewer(QMainWindow):
         if save_as or not existing_path or not os.path.isfile(existing_path):
             if existing_path:
                 default_name = existing_path
+                if as_copy:
+                    default_name = os.path.splitext(existing_path)[0] + LanguageManager.tr("signed_copy_suffix") + ".pdf"
             elif getattr(tab_doc, 'custom_title', None):
                 default_name = tab_doc.custom_title.lstrip("*").strip()
                 if not default_name.lower().endswith(".pdf"):
@@ -5125,6 +5147,17 @@ class AuraPDFViewer(QMainWindow):
                 return
         else:
             path = existing_path
+
+        # Kaydetme dosyayı baştan yazdığı için dijital imzayı geçersiz kılar: imzalı asıl dosyanın
+        # üzerine sormadan yazılmaz.
+        if (existing_path and not tab_doc.signed_overwrite_ok
+                and os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(existing_path))
+                and has_digital_signature(tab_doc.doc)):
+            choice = self._ask_signed_overwrite(os.path.basename(existing_path))
+            if choice == "copy":
+                return self._perform_save(save_as=True, as_copy=True)
+            if choice != "overwrite":
+                return
 
         try:
             # 1. Etkileşimli formları senkronize et
@@ -5201,6 +5234,7 @@ class AuraPDFViewer(QMainWindow):
                     pass
 
             tab_doc.file_path = target_path
+            tab_doc.signed_overwrite_ok = True  # diskteki dosya artık AuraPDF'in yazdığı sürüm
             self.add_to_recent_files(target_path)
 
             tab_doc.clear_selection()

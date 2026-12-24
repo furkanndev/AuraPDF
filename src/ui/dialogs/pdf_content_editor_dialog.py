@@ -785,8 +785,8 @@ class PDFContentEditorDialog(QDialog):
         # Eğer taranmış sayfa ise RapidOCR kullan
         if not full_text:
             try:
-                from rapidocr_onnxruntime import RapidOCR
-                engine = RapidOCR()
+                from src.core.ocr_engine import create_ocr_engine
+                engine = create_ocr_engine()
                 mat = fitz.Matrix(2.0, 2.0)
                 pix = page.get_pixmap(matrix=mat, alpha=False)
                 img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.height, pix.width, 3))

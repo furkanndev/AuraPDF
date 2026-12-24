@@ -26,6 +26,7 @@ RUNTIME_ASSETS = [
     "pdf_file.ico",
     "spin_up.png",
     "spin_down.png",
+    "ocr/latin_PP-OCRv5_rec_mobile.onnx",  # Türkçe OCR modeli (src/core/ocr_engine.py)
 ]
 
 
@@ -38,7 +39,9 @@ def stage_runtime_assets() -> str:
     for name in RUNTIME_ASSETS:
         src = os.path.join(BASE_DIR, "assets", name)
         if os.path.isfile(src):
-            shutil.copy2(src, os.path.join(stage_dir, name))
+            dst = os.path.join(stage_dir, name)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
         else:
             print(f"[UYARI] Varlik bulunamadi: {src}")
     return stage_dir

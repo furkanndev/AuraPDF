@@ -20,6 +20,8 @@ from PyQt6.QtGui import QFont
 
 import pymupdf as fitz
 from src.core.i18n import LanguageManager
+from src.core.ocr_engine import create_ocr_engine
+from src.core.ocr_layer import add_invisible_text
 from src.ui.dialog_theme import apply_dialog_theme, AuraInfoCard
 from src.ui.icons import AuraIconFactory
 from src.core.platform.fonts import mono_font_family
@@ -44,14 +46,14 @@ class OCRWorker(QThread):
     def run(self):
         try:
             import numpy as np
-            from rapidocr_onnxruntime import RapidOCR
-            ocr_engine = RapidOCR()
+            ocr_engine = create_ocr_engine()
         except Exception as e:
             self.finished_all.emit(False, LanguageManager.tr("ui_rapidocr_motoru_baslatilamadi", e=e))
             return
 
         total = len(self.page_indices)
         all_extracted_text = []
+        failed_pages = []
 
         # Eğer sandwich modunda ise ve yeni bir dosya oluşturulacaksa
         target_doc = None
@@ -99,17 +101,20 @@ class OCRWorker(QThread):
 
                 # Sandviç modunda görünmez metin katmanı ekle
                 if self.mode == "sandwich" and target_doc:
-                    t_page = target_doc[p_idx]
-                    for rect, text in page_boxes:
-                        try:
-                            # render_mode=3 PDF standardında görünmez metindir (seçilebilir, aranabilir)
-                            fs = max(7, min(rect.height * 0.75, 24))
-                            t_page.insert_textbox(rect, text, fontsize=fs, render_mode=3)
-                        except Exception:
-                            pass
+                    add_invisible_text(target_doc[p_idx], page_boxes)
 
             except Exception as e:
+                failed_pages.append(p_idx + 1)
                 print(f"Sayfa {p_idx+1} OCR hatası:", e)
+
+        # Okunamayan sayfalar "başarılı" mesajının içinde gizlenmez
+        failed_note = ""
+        if failed_pages:
+            failed_note = LanguageManager.tr("ocr_failed_pages", pages=", ".join(map(str, failed_pages)))
+            if len(failed_pages) == total:
+                self.finished_all.emit(False, failed_note)
+                return
+            failed_note = "\n\n" + failed_note
 
         # Sonuçları kaydet
         try:
@@ -117,7 +122,7 @@ class OCRWorker(QThread):
                 if self.output_path and target_doc:
                     target_doc.save(self.output_path, garbage=4, deflate=True)
                     target_doc.close()
-                self.finished_all.emit(True, LanguageManager.tr("ui_aranabilir_ve_kopyalanabilir_pdf_olusturuldu", output_path=self.output_path))
+                self.finished_all.emit(True, LanguageManager.tr("ui_aranabilir_ve_kopyalanabilir_pdf_olusturuldu", output_path=self.output_path) + failed_note)
 
             elif self.mode == "docx":
                 import docx
@@ -129,12 +134,12 @@ class OCRWorker(QThread):
                         elif p_line.strip():
                             doc_out.add_paragraph(p_line)
                 doc_out.save(self.output_path)
-                self.finished_all.emit(True, LanguageManager.tr("ui_duzenlenebilir_word_belgesi_olusturuldu", output_path=self.output_path))
+                self.finished_all.emit(True, LanguageManager.tr("ui_duzenlenebilir_word_belgesi_olusturuldu", output_path=self.output_path) + failed_note)
 
             elif self.mode == "txt":
                 with open(self.output_path, "w", encoding="utf-8") as f:
                     f.write("\n\n".join(all_extracted_text))
-                self.finished_all.emit(True, LanguageManager.tr("ui_metin_dosyasi_kaydedildi_2", output_path=self.output_path))
+                self.finished_all.emit(True, LanguageManager.tr("ui_metin_dosyasi_kaydedildi_2", output_path=self.output_path) + failed_note)
 
         except Exception as e:
             self.finished_all.emit(False, LanguageManager.tr("ui_dosya_kaydedilirken_hata_olustu", e=e))

@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QFileDialog, QTabWidget, QWidget, QFrame, QSplitter,
     QScrollArea, QCheckBox, QLineEdit, QTableWidget,
-    QTableWidgetItem, QHeaderView, QMessageBox, QComboBox, QRadioButton, QButtonGroup
+    QTableWidgetItem, QHeaderView, QMessageBox, QComboBox, QRadioButton, QButtonGroup, QStyle
 )
 from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPixmap, QImage, QColor, QPainter, QPen, QBrush
@@ -30,18 +30,30 @@ class RedactPreviewLabel(QLabel):
         self.start_pos = None
         self.current_pos = None
         self.is_drawing = False
-        self.manual_rects = []  # [(x0, y0, x1, y1) in page coordinates]
+        self.page_idx = 0
+        self.rects_by_page = {}  # sayfa -> [(x0, y0, x1, y1)], sayfanın ekranda görünen koordinatlarında
         self.scale_x = 1.0
         self.scale_y = 1.0
         self.base_pixmap = None
 
-    def set_page_pixmap(self, pixmap, page_w, page_h):
+    @property
+    def manual_rects(self):
+        """Görüntülenen sayfada çizilmiş kutular; diğer sayfalarınki rects_by_page içinde korunur."""
+        return self.rects_by_page.setdefault(self.page_idx, [])
+
+    def _image_origin(self):
+        """Etiket sayfadan genişse Qt görüntüyü ortalar; görüntünün etiket içindeki sol üst köşesi."""
+        return QStyle.alignedRect(
+            self.layoutDirection(), self.alignment(), self.base_pixmap.size(), self.contentsRect()
+        ).topLeft()
+
+    def set_page_pixmap(self, pixmap, page_w, page_h, page_idx=0):
+        self.page_idx = page_idx
         self.base_pixmap = pixmap
         self.setPixmap(pixmap)
         if pixmap.width() > 0 and pixmap.height() > 0:
             self.scale_x = page_w / pixmap.width()
             self.scale_y = page_h / pixmap.height()
-        self.manual_rects.clear()
         self.update()
 
     def mousePressEvent(self, event):
@@ -62,10 +74,12 @@ class RedactPreviewLabel(QLabel):
             p1 = self.start_pos
             p2 = event.position().toPoint()
             if p1 and p2:
-                x0 = min(p1.x(), p2.x()) * self.scale_x
-                y0 = min(p1.y(), p2.y()) * self.scale_y
-                x1 = max(p1.x(), p2.x()) * self.scale_x
-                y1 = max(p1.y(), p2.y()) * self.scale_y
+                origin = self._image_origin()
+                p1, p2 = p1 - origin, p2 - origin
+                x0 = max(0, min(p1.x(), p2.x())) * self.scale_x
+                y0 = max(0, min(p1.y(), p2.y())) * self.scale_y
+                x1 = min(self.base_pixmap.width(), max(p1.x(), p2.x())) * self.scale_x
+                y1 = min(self.base_pixmap.height(), max(p1.y(), p2.y())) * self.scale_y
                 if (x1 - x0) > 5 and (y1 - y0) > 5:
                     self.manual_rects.append((x0, y0, x1, y1))
             self.start_pos = None
@@ -81,9 +95,10 @@ class RedactPreviewLabel(QLabel):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         # Daha önce eklenen manuel alanlar
+        origin = self._image_origin()
         for (x0, y0, x1, y1) in self.manual_rects:
-            rx0 = x0 / self.scale_x
-            ry0 = y0 / self.scale_y
+            rx0 = origin.x() + x0 / self.scale_x
+            ry0 = origin.y() + y0 / self.scale_y
             rw = (x1 - x0) / self.scale_x
             rh = (y1 - y0) / self.scale_y
             painter.setPen(QPen(QColor("#ef4444"), 2))
@@ -488,7 +503,7 @@ class PDFRedactionDialog(QDialog):
         rect = page.rect
         pix = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
         qimg = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888)
-        self.preview_label.set_page_pixmap(QPixmap.fromImage(qimg), rect.width, rect.height)
+        self.preview_label.set_page_pixmap(QPixmap.fromImage(qimg), rect.width, rect.height, self.current_page)
 
     def _prev_page(self):
         if self.current_page > 0:
@@ -603,11 +618,14 @@ class PDFRedactionDialog(QDialog):
                         fontsize=9
                     )
 
-        # 2. Önizleme ekranındaki manuel çizilen alanları karart
-        for (x0, y0, x1, y1) in self.preview_label.manual_rects:
-            if self.current_page < len(target_doc):
-                page = target_doc[self.current_page]
-                rect = fitz.Rect(x0, y0, x1, y1)
+        # 2. Önizlemede her sayfada elle çizilen alanları karart
+        for p_idx, rects in self.preview_label.rects_by_page.items():
+            if p_idx >= len(target_doc):
+                continue
+            page = target_doc[p_idx]
+            for box in rects:
+                # Kutu ekranda görünen sayfada çizildi; döndürülmüş sayfada PDF koordinatına çevrilir
+                rect = fitz.Rect(box) * page.derotation_matrix
                 page.add_redact_annot(
                     rect,
                     text=overlay_text,
@@ -616,12 +634,20 @@ class PDFRedactionDialog(QDialog):
                     fontsize=9
                 )
 
-        # 3. Tüm sayfalara kalıcı kazıma uygula
+        # 3. Tüm sayfalara kalıcı kazıma uygula. Görüntünün yalnızca karartılan pikselleri silinir:
+        #    IMAGE_REMOVE, taranmış sayfada küçük bir kutu için sayfanın tamamını kaldırır.
         for p in target_doc:
-            p.apply_redactions(images=fitz.PDF_REDACT_IMAGE_REMOVE)
+            p.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS)
 
         # 4. Üstveri & Ek Temizliği (Sanitization)
         if self.chk_clean_meta.isChecked():
+            # set_metadata yalnızca standart alanları yazar; XMP ve özel alanlar (ör. Company) ayrıca silinir
+            target_doc.del_xml_metadata()
+            kind, value = target_doc.xref_get_key(-1, "Info")
+            if kind == "xref":
+                info_xref = int(value.split()[0])
+                for key in target_doc.xref_get_keys(info_xref):
+                    target_doc.xref_set_key(info_xref, key, "null")
             target_doc.set_metadata({
                 "title": "", "author": "", "subject": "", "keywords": "",
                 "creator": "", "producer": "AuraPDF Sanitizer",
@@ -632,6 +658,12 @@ class PDFRedactionDialog(QDialog):
             # Gömülü dosyaları kaldır
             for i in reversed(range(target_doc.embfile_count())):
                 target_doc.embfile_del(i)
+
+        if self.chk_clean_links.isChecked():
+            for page in target_doc:
+                for link in page.get_links():
+                    if link["kind"] == fitz.LINK_URI:
+                        page.delete_link(link)
 
     def _apply_redactions_current(self):
         reply = QMessageBox.question(
@@ -655,7 +687,7 @@ class PDFRedactionDialog(QDialog):
                 else:
                     self.tab_doc.set_modified(True)
             self._render_current_page()
-            self._clear_manual_rects()
+            self.preview_label.rects_by_page.clear()
             self.detected_items.clear()
             self.tbl_items.setRowCount(0)
             QMessageBox.information(self, LanguageManager.tr("success"), LanguageManager.tr("ui_hassas_veriler_kalici_olarak_silindi_ve"))
@@ -676,15 +708,23 @@ class PDFRedactionDialog(QDialog):
             return
 
         try:
-            # Kopya oluştur ve onun üzerinde uygula
-            copy_doc = fitz.open(self.file_path) if (self.file_path and os.path.isfile(self.file_path)) else fitz.open()
-            if not copy_doc or len(copy_doc) == 0:
-                copy_doc = fitz.open()
-                copy_doc.insert_pdf(self.doc)
+            # Kopya diskteki dosyadan değil ekrandaki belgeden alınır: kutular ona göre çizildi ve
+            # kaydedilmemiş sayfa değişikliği varsa diskteki dosyada yanlış yer karartılır.
+            if hasattr(self.tab_doc, 'sync_form_fields'):
+                self.tab_doc.sync_form_fields()
+            if hasattr(self.tab_doc, 'stop_render_worker'):
+                self.tab_doc.stop_render_worker()
+            copy_doc = fitz.open(stream=self.doc.tobytes(), filetype="pdf")
+            if hasattr(self.tab_doc, 'export_drawings_to_pdf'):
+                self.tab_doc.export_drawings_to_pdf(copy_doc)
+            if hasattr(self.tab_doc, 'rerender_visible_pages'):
+                self.tab_doc.rerender_visible_pages()  # durdurulan sayfa çizimi kaldığı yerden sürer
 
             self._execute_redactions_on_doc(copy_doc)
-            copy_doc.save(save_path, garbage=4, deflate=True)
+            temp_path = save_path + ".tmp_save"
+            copy_doc.save(temp_path, garbage=4, deflate=True)
             copy_doc.close()
+            os.replace(temp_path, save_path)
 
             QMessageBox.information(self, LanguageManager.tr("success"), LanguageManager.tr("ui_kalici_karartilmis_guvenli_pdf_basariyla_kaydedildi", save_path=save_path))
             self.accept()
