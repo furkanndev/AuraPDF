@@ -924,6 +924,27 @@ def get_dialog_theme_stylesheet(parent: Optional[Any] = None, extra_css: str = "
     return css
 
 
+def fit_dialog_to_content(dialog: Any) -> None:
+    """Pencereyi, içindekiler ezilmeyecek kadar büyütür; hiçbir zaman küçültmez ve ekranı aşmaz.
+
+    Pencerelerin elle verdiği setMinimumSize, Qt'nin içerikten hesapladığı alt sınırı devre dışı bırakır;
+    sığmayan içerikte düğme ve kutuların yüksekliği sessizce kırpılır.
+    """
+    layout = dialog.layout()
+    if layout is None or not dialog.isWindow() or dialog.isMaximized() or dialog.isFullScreen():
+        return
+    area = dialog.screen().availableGeometry()
+    frame = dialog.frameGeometry().size() - dialog.size()
+    room = (area.size() - frame).boundedTo(dialog.maximumSize())
+    width = min(max(dialog.minimumWidth(), layout.totalMinimumSize().width()), room.width())
+    height = layout.totalMinimumSize().height()
+    if layout.hasHeightForWidth():
+        height = max(height, layout.minimumHeightForWidth(max(width, dialog.width())))
+    height = min(max(dialog.minimumHeight(), height), room.height())
+    if width > dialog.minimumWidth() or height > dialog.minimumHeight():
+        dialog.setMinimumSize(max(width, dialog.minimumWidth()), max(height, dialog.minimumHeight()))
+
+
 def apply_dialog_theme(dialog: Any, parent: Optional[Any] = None, extra_css: str = "") -> None:
     """Belirtilen diyalog nesnesine geçerli tema stilini ve aktif font boyutunu uygular."""
     fs = max(8, get_current_font_size(parent))
@@ -994,6 +1015,8 @@ def apply_dialog_theme(dialog: Any, parent: Optional[Any] = None, extra_css: str
             def eventFilter(self, watched, event):
                 if event.type() in (QEvent.Type.Show, QEvent.Type.Polish):
                     _apply_word_wraps()
+                if watched.isVisible() and event.type() in (QEvent.Type.Show, QEvent.Type.LayoutRequest):
+                    fit_dialog_to_content(watched)
                 return super().eventFilter(watched, event)
 
         if not getattr(dialog, "_theme_filter_installed", False):

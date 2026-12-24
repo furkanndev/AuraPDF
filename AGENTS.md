@@ -155,6 +155,8 @@ Bu bölüm, bu projede çalışan tüm yapay zeka araçları (Claude, Codex, Gem
 | Kurtarma anahtarı PDF'in yanına kendiliğinden yazılmaz; yerini kullanıcı seçer, vazgeçerse anahtar bir kez ekranda gösterilir. | `_pick_recovery_key_path` (`src/ui/dialogs/toolbox_dialogs.py`) | `tests/test_data_safety.py` (`RecoveryKeyTests`) |
 | Kaydedilmemiş belgelerin kopyası dakikada bir kullanıcının uygulama verisi klasörüne yazılır (parolalı belge parolalı) ve çökmeden sonraki açılışta geri getirme önerilir; asıl dosyaya dokunulmaz. Otomatik kaydı yalnızca `main.py` başlatır; testler gerçek klasöre yazmaz. | `src/core/autosave.py`, `offer_recovery` (`src/viewer.py`), `main.py` | `tests/test_data_safety.py` (`RecoveryStoreTests`, `AutosaveTests`) |
 | Belge metni, kullanıcı o belge için izin vermeden veya "her zaman izin ver" demeden Gemini'ye gönderilmez; `AuraAiWorker` varsayılanı `allow_cloud=False` değeridir. | `src/core/ai_assistant.py`, `_cloud_allowed` (`src/ui/dialogs/ai_assistant_dialog.py`) | `tests/test_data_safety.py` (`CloudConsentTests`) |
+| Üst çubuktaki öğeler hiçbir pencere genişliğinde (en az 800) çakışmaz: çubuk daraldıkça kademe kademe sıkışır (arama, menü, aralıklar, modların tek düğmede toplanması); hiçbir işlev kaybolmaz. | `_apply_level`, `_fit_to_width` (`AuraHeaderBar`, `src/ui/aura_views.py`) | `tests/test_ui_layout.py` (`HeaderBarTests`) |
+| Temalı pencereler, içindekiler ezilmeyecek kadar büyür ve ekranı aşmaz. Elle verilen `setMinimumSize`, Qt'nin içerik alt sınırını devre dışı bıraktığı için bu gereklidir. | `fit_dialog_to_content` (`src/ui/dialog_theme.py`) | `tests/test_ui_layout.py` (`DialogFitTests`) |
 
 ### Proje Skill'leri
 | Skill | Ne zaman |

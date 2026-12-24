@@ -105,7 +105,7 @@ class KeyboardShortcutsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(LanguageManager.tr("shortcuts_dialog_title") + " - AuraPDF")
-        self.resize(620, 520)
+        self.resize(760, 520)
         self.setMinimumSize(560, 460)
         self.setModal(True)
 
@@ -166,7 +166,7 @@ class KeyboardShortcutsDialog(QDialog):
                 table.setItem(row_idx, 0, item_key)
                 table.setItem(row_idx, 1, item_desc)
 
-            self.tab_widget.addTab(table, cat_name)
+            self.tab_widget.addTab(table, cat_name.replace("&", "&&"))  # tek "&" kısayol işareti sayılır ve görünmez
 
         main_layout.addWidget(self.tab_widget, 1)
 

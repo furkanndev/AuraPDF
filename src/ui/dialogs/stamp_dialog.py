@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QLineEdit, QStackedWidget, QWidget,
                              QGridLayout, QFrame, QComboBox, QDateEdit)
 from PyQt6.QtGui import (QPainter, QPen, QBrush, QColor, QFont, QPixmap)
-from PyQt6.QtCore import Qt, QRectF, QBuffer, QIODevice, QPointF, QDate, QSettings
+from PyQt6.QtCore import Qt, QRectF, QBuffer, QIODevice, QPointF, QDate, QLocale, QSettings
 
 from src.core.i18n import LanguageManager
 from src.ui.dialog_theme import apply_dialog_theme
@@ -487,6 +487,13 @@ class DateStampDialog(QDialog):
         lbl_date = QLabel(LanguageManager.tr("date_stamp_select_date"))
         lbl_date.setStyleSheet("font-weight: 600; font-size: 13px;")
         self.date_edit = QDateEdit(QDate.currentDate())
+        # Tarih ve takvim sistemin değil, arayüzün diliyle gösterilir
+        if LanguageManager.get_language() == "tr":
+            self.date_edit.setLocale(QLocale(QLocale.Language.Turkish, QLocale.Country.Turkey))
+            self.date_edit.setDisplayFormat("dd.MM.yyyy")
+        else:
+            self.date_edit.setLocale(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
+            self.date_edit.setDisplayFormat("MM/dd/yyyy")
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setFixedHeight(32)
         self.date_edit.dateChanged.connect(self._update_preview)

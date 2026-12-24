@@ -1933,7 +1933,13 @@ class AuraPDFViewer(QMainWindow):
         if hasattr(self, 'tab_hover_preview'):
             self.tab_hover_preview.hide()
 
+    def _clear_organize_tool(self):
+        """Organize görünümünden çıkınca Tüm Araçlar panelindeki seçim kalkar."""
+        if self.aura_left_sidebar.all_tools_panel.active_tool_id == "organize_pages":
+            self.aura_left_sidebar.set_active_tool(None)
+
     def switch_to_home_view(self):
+        self._clear_organize_tool()
         if hasattr(self, 'home_workspace'):
             self.home_workspace.load_recent_files()
             self.central_stack.setCurrentWidget(self.home_workspace)
@@ -2129,6 +2135,7 @@ class AuraPDFViewer(QMainWindow):
 
     def switch_to_document_view(self):
         if self.tab_widget.count() > 0:
+            self._clear_organize_tool()
             target_widget = getattr(self, 'document_splitter', self.tab_widget)
             self.central_stack.setCurrentWidget(target_widget)
             if hasattr(self, 'aura_tab_bar'):

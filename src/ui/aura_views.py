@@ -1338,6 +1338,16 @@ class AuraHeaderBar(QWidget):
 
         self.mode_buttons["all_tools"].setChecked(True)
 
+        # Dar pencerede beş mod düğmesinin yerini alan açılır düğme
+        self.btn_mode_menu = QToolButton()
+        self.btn_mode_menu.setCheckable(True)
+        self.btn_mode_menu.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_mode_menu.setIconSize(QSize(12, 12))
+        self.btn_mode_menu.setLayoutDirection(Qt.LayoutDirection.RightToLeft)  # ok yazının sağında durur
+        self.btn_mode_menu.clicked.connect(self._show_mode_menu)
+        self.btn_mode_menu.hide()
+        layout.addWidget(self.btn_mode_menu)
+
         # Dikey Ayırıcı (Modlar ile Sayfa Denetimleri arası)
         sep_mid = QFrame()
         sep_mid.setObjectName("HeaderSep")
@@ -1475,9 +1485,9 @@ class AuraHeaderBar(QWidget):
         self.lbl_search_text = QLabel(LanguageManager.tr("search_tools_placeholder"))
         h_search.addWidget(self.lbl_search_text, stretch=1)
 
-        badge_shortcut = QLabel(shortcut_label("Ctrl+K"))
-        badge_shortcut.setObjectName("BadgeShortcut")
-        h_search.addWidget(badge_shortcut)
+        self.badge_shortcut = QLabel(shortcut_label("Ctrl+K"))
+        self.badge_shortcut.setObjectName("BadgeShortcut")
+        h_search.addWidget(self.badge_shortcut)
 
         self.search_pill.mousePressEvent = lambda e: self.searchRequested.emit()
         layout.addWidget(self.search_pill)
@@ -1529,10 +1539,98 @@ class AuraHeaderBar(QWidget):
         self.btn_settings.clicked.connect(self.settingsRequested.emit)
         layout.addWidget(self.btn_settings)
 
+        self.search_pill.setToolTip(f'{LanguageManager.tr("search_tools_placeholder")} ({shortcut_label("Ctrl+K")})')
+        self.btn_menu.setToolTip(LanguageManager.tr("menu_btn_text"))
+        self._level = 0
+        self._level_widths: List[int] = []
+        self._sync_mode_menu_button()
         self.apply_theme(self.theme_name)
+
+    # --- Dar pencereye uyum: hiçbir işlev kaldırılmaz, yalnızca daha az yer kaplar ---
+    SEARCH_WIDTH = 310
+    SEARCH_NARROW = 200
+    SEARCH_ICON = 36
+    COMPACT_LEVELS = 7
+
+    def _apply_level(self, level: int):
+        """0: tam, 1: dar arama, 2: arama simgesi, 3: menü simgesi, 4: sık aralık, 5: modlar tek düğmede,
+        6: mod düğmesi yalnızca simge, ayırıcısız."""
+        self._level = level
+        self.badge_shortcut.setVisible(level < 1)
+        self.lbl_search_text.setVisible(level < 2)
+        self.search_pill.setFixedWidth((self.SEARCH_WIDTH, self.SEARCH_NARROW)[level] if level < 2 else self.SEARCH_ICON)
+        self.btn_menu.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if level < 3 else Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.layout().setSpacing(10 if level < 4 else 4)
+        for btn in self.mode_buttons.values():
+            btn.setVisible(level < 5)
+        self.btn_mode_menu.setVisible(level >= 5)
+        self.btn_mode_menu.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if level < 6 else Qt.ToolButtonStyle.ToolButtonIconOnly)
+        for sep in self.findChildren(QFrame, "HeaderSep"):
+            sep.setVisible(level < 6)
+        self.layout().setContentsMargins(*((12, 4, 14, 4) if level < 6 else (4, 4, 4, 4)))
+        self.layout().invalidate()
+
+    def _fit_to_width(self):
+        if not self._level_widths:
+            for level in range(self.COMPACT_LEVELS):
+                self._apply_level(level)
+                self._level_widths.append(self.layout().totalMinimumSize().width())
+        level = next((i for i, needed in enumerate(self._level_widths) if needed <= self.width()), self.COMPACT_LEVELS - 1)
+        if level != self._level:
+            self._apply_level(level)
+        if level == 1:
+            spare = self.width() - self._level_widths[1]
+            self.search_pill.setFixedWidth(min(self.SEARCH_WIDTH, self.SEARCH_NARROW + spare))
+
+    def _remeasure(self):
+        """Dil, yazı veya sayfa sayısı değişince gereken genişlikler yeniden ölçülür."""
+        self._level_widths = []
+        if self.isVisible():
+            self._fit_to_width()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_to_width()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._remeasure()
+
+    def _sync_mode_menu_button(self):
+        mode = self.current_mode if self.current_mode in self.mode_buttons else None
+        if mode or not self.btn_mode_menu.text():
+            self.btn_mode_menu.setText(self.mode_buttons[mode or "all_tools"].text())
+        self.btn_mode_menu.setToolTip(self.btn_mode_menu.text())
+        self.btn_mode_menu.setChecked(mode is not None)
+        c = get_aura_theme_colors(self.theme_name)
+        self.btn_mode_menu.setIcon(AuraIconFactory.icon_chevron_down(c['accent'] if mode else c['text']))
+
+    def build_mode_menu(self) -> QMenu:
+        c = get_aura_theme_colors(self.theme_name)
+        menu = QMenu(self)
+        menu.setStyleSheet(f"""
+            QMenu {{ background-color: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 8px; padding: 6px; }}
+            QMenu::item {{ padding: 7px 24px 7px 12px; border-radius: 4px; font-size: 13px; font-weight: 500; }}
+            QMenu::item:selected {{ background-color: {c['surface_hover']}; color: {c['accent']}; }}
+            QMenu::item:checked {{ color: {c['accent']}; font-weight: 600; }}
+        """)
+        for mode_id, btn in self.mode_buttons.items():
+            action = menu.addAction(btn.text())
+            action.setCheckable(True)
+            action.setChecked(mode_id == self.current_mode)
+            action.triggered.connect(lambda _checked, m=mode_id: self.set_mode(m))
+        return menu
+
+    def _show_mode_menu(self):
+        self._sync_mode_menu_button()  # tıklama düğmenin seçili durumunu değiştirmesin
+        menu = self.build_mode_menu()
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(self.btn_mode_menu.mapToGlobal(QPoint(0, self.btn_mode_menu.height() + 4)))
 
     def retranslate_ui(self):
         self.btn_menu.setText(" " + LanguageManager.tr("menu_btn_text"))
+        self.btn_menu.setToolTip(LanguageManager.tr("menu_btn_text"))
+        self.search_pill.setToolTip(f'{LanguageManager.tr("search_tools_placeholder")} ({shortcut_label("Ctrl+K")})')
         modes = [
             ("all_tools", "nav_all_tools"),
             ("read", "nav_read"),
@@ -1573,6 +1671,9 @@ class AuraHeaderBar(QWidget):
                 self.btn_multiview.setToolTip(LanguageManager.tr("header_btn_multiview_active_tip"))
             else:
                 self.btn_multiview.setToolTip(LanguageManager.tr("header_btn_multiview_tip"))
+        self.btn_mode_menu.setText("")
+        self._sync_mode_menu_button()
+        self._remeasure()
 
     def set_multiview_active(self, active: bool):
         self._is_multiview_active = active
@@ -1597,6 +1698,8 @@ class AuraHeaderBar(QWidget):
         self.current_mode = mode_id
         for m, btn in self.mode_buttons.items():
             btn.setChecked(bool(mode_id and m == mode_id))
+        self._sync_mode_menu_button()
+        self._remeasure()
         if notify and mode_id:
             self.modeChanged.emit(mode_id)
 
@@ -1605,7 +1708,9 @@ class AuraHeaderBar(QWidget):
         if hasattr(self, 'txt_page'):
             self.txt_page.set_page_value(current, total)
         if hasattr(self, 'lbl_total'):
-            self.lbl_total.setText(f"/ {total}")
+            if self.lbl_total.text() != f"/ {total}":
+                self.lbl_total.setText(f"/ {total}")
+                self._remeasure()
 
     def update_zoom_info(self, zoom_percent: int):
         if hasattr(self, 'txt_zoom'):
@@ -1622,6 +1727,7 @@ class AuraHeaderBar(QWidget):
     def apply_theme(self, theme_name: str = "gray"):
         self.theme_name = theme_name
         c = get_aura_theme_colors(theme_name)
+        self._sync_mode_menu_button()
         if hasattr(self, 'pinned_tools_capsule'):
             self.pinned_tools_capsule.apply_theme(theme_name)
 
@@ -1753,6 +1859,7 @@ class AuraHeaderBar(QWidget):
                 font-weight: 600;
             }}
         """)
+        self._remeasure()
 
 
 # ==============================================================================

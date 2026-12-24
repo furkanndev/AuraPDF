@@ -5559,7 +5559,7 @@ class PDFWatermarkDialog(QDialog):
         v_wtext.setContentsMargins(8, 6, 8, 6)
         v_wtext.setSpacing(4)
         self.txt_watermark = QLineEdit(LanguageManager.tr("watermark_preset_confidential"))
-        self.txt_watermark.setMinimumHeight(28)
+        self.txt_watermark.setMinimumHeight(34)
         v_wtext.addWidget(self.txt_watermark)
         preset_keys = [
             "watermark_preset_confidential", "watermark_preset_draft",
