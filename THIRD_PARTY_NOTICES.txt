@@ -55,5 +55,12 @@ component is governed by its own license.
                      (ONNX: https://github.com/RapidAI/RapidOCR)
    Lisans / License: Apache License 2.0
 
+6) Phosphor Icons (Duotone)
+   Dosya / File    : src/ui/icon_pack_phosphor.py
+   Kaynak / Source : https://github.com/phosphor-icons/core
+   Lisans / License: MIT (izin metni 1. maddedekiyle aynıdır / same permission text as in item 1)
+
+   Copyright (c) 2023 Phosphor Icons
+
 Lisansların tam metinleri ilgili projelerin depolarında bulunur.
 Full license texts are available in each project's repository.

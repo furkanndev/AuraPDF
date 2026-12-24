@@ -18,6 +18,7 @@ description: AuraPDF'te ikon eklerken, çizerken, yeniden adlandırırken, ikon 
 2. Rengi çağıran yerden korunacaksa adı `COLORFUL_GLYPHS` içine ekle. Yoksa doygun renk temaya çevrilir.
 3. Aynı anlam için aynı şekli kullan. Farklı anlam için belirgin farklı siluet kullan.
 4. Kapalı şekilleri gerçekten kapat. `Katman` ve `Dolu Form` setleri dolguyu kapalı yollardan üretir.
+5. Aynı ikonu `src/ui/icon_pack_phosphor.py` içine de ekle (Phosphor Duotone, 24x24'e ölçekli). Test eksik ikonu yakalar.
 
 ## İkon setleri
 

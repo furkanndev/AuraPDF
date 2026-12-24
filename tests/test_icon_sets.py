@@ -15,13 +15,15 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QRectF, QSize, Qt
 from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtWidgets import QApplication
 
 from src.core.i18n import LanguageManager
 from src.ui.dialogs.settings_dialog import AuraIconSetGallery
-from src.ui.icon_glyphs import GLYPHS, ICON_SETS, COLORFUL_GLYPHS, get_icon_set, glyph_icon, restore_icon_set, set_icon_set
+from src.ui.icon_glyphs import (GLYPHS, GRID_SIZE, ICON_SETS, COLORFUL_GLYPHS, get_icon_set, glyph_icon, pack_form,
+                                restore_icon_set, set_icon_set)
+from src.ui.icon_pack_phosphor import PHOSPHOR_GLYPHS
 
 BASE_SETS = [name for name in ICON_SETS if not name.endswith("_mono")]
 RENDER_SIZE = 64
@@ -89,6 +91,53 @@ class IconSetTests(unittest.TestCase):
             LanguageManager.set_language(code)
             for key in keys:
                 self.assertNotEqual(LanguageManager.tr(key), key, f"[{code}] eksik: {key}")
+
+
+class PhosphorPackTests(unittest.TestCase):
+    """Açık lisanslı hazır set her ikonu kapsamalı; eksik ikon başka çizim diline düşmemeli."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_pack_covers_every_glyph_inside_the_grid(self):
+        self.assertIn("phosphor", ICON_SETS)
+        self.assertEqual(set(PHOSPHOR_GLYPHS), set(GLYPHS))
+        grid = QRectF(0, 0, GRID_SIZE, GRID_SIZE)
+        for name in GLYPHS:
+            layer, line = pack_form("phosphor", name)
+            self.assertFalse(line.isEmpty(), name)
+            self.assertTrue(grid.contains(line.boundingRect()), name)
+            self.assertTrue(layer.isEmpty() or grid.contains(layer.boundingRect()), name)
+
+    def test_favorite_star_is_filled(self):
+        state = get_icon_set()
+        set_icon_set("phosphor")
+        images = []
+        for filled in (True, False):
+            pixmap = glyph_icon("star", "#d97706", filled).pixmap(RENDER_SIZE, RENDER_SIZE)
+            images.append(pixmap.toImage().pixelColor(pixmap.width() // 2, pixmap.height() // 2).alpha())
+        restore_icon_set(state)
+        self.assertEqual(images[0], 255)
+        self.assertLess(images[1], 128)
+
+    def test_trash_follows_the_set_and_stays_red(self):
+        from src.ui.icons import AuraIconFactory
+        state = get_icon_set()
+        renders = []
+        for name in ("modern", "phosphor"):
+            set_icon_set(name)
+            image = AuraIconFactory.icon_trash().pixmap(RENDER_SIZE, RENDER_SIZE).toImage().convertToFormat(QImage.Format.Format_ARGB32)
+            renders.append(image.bits().asstring(image.sizeInBytes()))
+            colors = [image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height())]
+            self.assertIn("#ef4444", {c.name() for c in colors if c.alpha() == 255})
+        restore_icon_set(state)
+        self.assertGreater(_difference(*renders), MIN_PIXEL_DIFFERENCE)
+
+    def test_license_notice_is_shipped(self):
+        path = os.path.join(os.path.dirname(__file__), "..", "THIRD_PARTY_NOTICES.txt")
+        with open(path, encoding="utf-8") as f:
+            self.assertIn("Copyright (c) 2023 Phosphor Icons", f.read())
 
 
 if __name__ == "__main__":

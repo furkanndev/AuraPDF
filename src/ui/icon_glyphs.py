@@ -2,7 +2,7 @@
 AuraPDF - Vektörel İkon Motoru (Glyph Engine)
 =============================================
 Arayüzün tüm genel ikonları 24x24 ızgarada, 1.75 kalınlığında tek çizgi diliyle
-AuraPDF'e özgü olarak çizilmiştir. Her ikon istenen boyut ve DPI'da yeniden boyanır;
+AuraPDF'e özgü olarak çizilmiştir ("phosphor" seti açık lisanslı hazır çizimdir). Her ikon istenen boyut ve DPI'da yeniden boyanır;
 renk verilmezse aktif temanın metin rengini canlı olarak kullanır.
 
 Glyph söz dizimi (her öğe bir çizim):
@@ -88,6 +88,7 @@ GLYPHS: Dict[str, Tuple[str, ...]] = {
     "palette_grid": ("r 4 4 7 7 2", "r 13 4 7 7 2", "r 4 13 7 7 2", "c 16.5 16.5 3.5"),
     "eyedropper": ("M14 6L18 10", "M12.5 7.5L16.5 11.5L8 20H4V16Z", "M15 5Q17 3 19 5Q21 7 19 9L17.5 10.5L13.5 6.5Z"),
     "brush": ("M20 4Q13 8 10 12.5L12 14.5Q16.5 11.5 20 4Z", "M10 13Q6.5 13 6 16.5Q5.5 19 3.5 19.5Q8 21.5 11 19Q12.5 17 12 15"),
+    "trash": ("M4 6.5H20", "M9 6.5V4.75Q9 3.5 10.25 3.5H13.75Q15 3.5 15 4.75V6.5", "M6 6.5L7 19Q7.25 20.5 8.75 20.5H15.25Q16.75 20.5 17 19L18 6.5", "M10 10.5V16.5", "M14 10.5V16.5"),
     # Dosya ve belge
     "folder": (_FOLDER,),
     "folder_open": ("M3.5 17V7Q3.5 5 5.5 5H9.5L11.5 7.5H17.5Q19.5 7.5 19.5 9.5V10.5", "M3.5 19L6 11.5Q6.5 10.5 7.5 10.5H20.5Q22 10.5 21.5 12L19.5 17.5Q19 19 17.5 19Z"),
@@ -213,6 +214,7 @@ _ICON_SET_SHAPES = {
     "duotone": {"mode": "layered"},
     "bold": {"stroke": 2.5},
     "sharp": {"sharp": True, "stroke": 2.1},
+    "phosphor": {"pack": "phosphor"},
 }
 ICON_SETS = [name for shape in _ICON_SET_SHAPES for name in (shape, f"{shape}_mono")]
 _icon_shape: dict = {}
@@ -220,6 +222,7 @@ _icon_mono = False
 SHARP_CORNER_SPAN = 3.5
 LAYER_OFFSET = 1.6
 LAYER_OPACITY = 0.32
+PACK_LAYER_OPACITY = 0.24
 SOLID_STROKE = 2.0
 SOLID_CUT_WIDTH = 1.6
 BADGE_RADIUS = 6.0
@@ -317,6 +320,19 @@ def _build_element(spec: str, sharp: bool = False) -> Tuple[QPainterPath, bool]:
     return path, filled
 
 
+def pack_form(pack: str, name: str) -> Tuple[QPainterPath, QPainterPath]:
+    """Hazır setteki ikonun (soluk zemin, ana çizim) yolları. Çizimler yalnızca set kullanılınca yüklenir."""
+    key = (pack, name)
+    if key not in _PACK_FORMS:
+        from src.ui.icon_pack_phosphor import PHOSPHOR_GLYPHS
+        _source, *specs = PHOSPHOR_GLYPHS[name]
+        forms = tuple(_parse_path(spec) for spec in specs)
+        for form in forms:
+            form.setFillRule(Qt.FillRule.WindingFill)
+        _PACK_FORMS[key] = forms
+    return _PACK_FORMS[key]
+
+
 def _is_closed(path: QPainterPath) -> bool:
     """Dolgu alabilecek, başladığı noktada biten yolları ayırır."""
     if path.isEmpty():
@@ -376,6 +392,15 @@ class AuraGlyphEngine(QIconEngine):
         side = min(rect.width(), rect.height())
         painter.translate(rect.x() + (rect.width() - side) / 2.0, rect.y() + (rect.height() - side) / 2.0)
         painter.scale(side / GRID_SIZE, side / GRID_SIZE)
+        pack = _icon_shape.get("pack")
+        if pack:
+            layer_form, line_form = pack_form(pack, self.name)
+            layer = QColor(color)
+            layer.setAlphaF(1.0 if self.filled else PACK_LAYER_OPACITY)
+            painter.fillPath(layer_form, layer)
+            painter.fillPath(line_form, color)
+            painter.restore()
+            return
         mode = _icon_shape.get("mode", "line")
         sharp = _icon_shape.get("sharp", False) or _glyph_style["sharp"]
         stroke = _icon_shape.get("stroke", _glyph_style["stroke"])
@@ -435,6 +460,7 @@ class AuraGlyphEngine(QIconEngine):
 
 _PARSED: Dict[str, List[Tuple[QPainterPath, bool]]] = {}
 _SHARP_PARSED: Dict[str, List[Tuple[QPainterPath, bool]]] = {}
+_PACK_FORMS: Dict[Tuple[str, str], Tuple[QPainterPath, QPainterPath]] = {}
 _SOLID_FORMS: Dict[Tuple[str, bool], Tuple[QPainterPath, List[QPainterPath]]] = {}
 _theme_keep: set = set()
 
@@ -474,6 +500,8 @@ def install_glyph_icons(factory):
                 args = args[1:]
             if args and (args[0] is None or isinstance(args[0], str)):
                 color = args[0]
+            if name == "trash" and not color:
+                color = "#ef4444"  # silme ikonu renk verilmediğinde de kırmızıdır
             return glyph_icon(name, color, filled)
         return staticmethod(icon_method)
 
