@@ -24,6 +24,7 @@ from PyQt6.QtCore import (Qt, QRect, QRectF, QPointF, QPoint, QTimer, QLineF, QE
 
 from src.document.pencil_stroke import AuraPencilStrokeItem, build_brush_path, stroke_seed
 from src.core.i18n import LanguageManager
+from src.core.pdf_protection import is_protected
 from src.ui.dialogs.media_dialogs import MEDIA_EMOJI_MIME, MEDIA_GIF_MIME, AuraAddBookmarkDialog
 from src.ui.icons import AuraIconFactory
 from src.ui.cursors import CursorFactory
@@ -941,10 +942,11 @@ class AuraMeasurementItem(QGraphicsItem):
 
 # --- 9. TEKİL SEKME BELGE YÖNETİCİSİ (TAB DOCUMENT) ---
 class PDFTabDocument(QWidget):
-    def __init__(self, file_path: Optional[str] = None, main_window: Optional['AuraPDFViewer'] = None, initial_style: Optional[str] = None, initial_width: Optional[float] = None, initial_height: Optional[float] = None, create_initial_page: bool = False):
+    def __init__(self, file_path: Optional[str] = None, main_window: Optional['AuraPDFViewer'] = None, initial_style: Optional[str] = None, initial_width: Optional[float] = None, initial_height: Optional[float] = None, create_initial_page: bool = False, shown_name: str = ""):
         super().__init__()
         self.file_path = file_path
         self.main_window = main_window
+        self.open_password = ""
         if file_path and os.path.isfile(file_path):
             with open(file_path, "rb") as f:
                 file_bytes = f.read()
@@ -956,7 +958,7 @@ class PDFTabDocument(QWidget):
                 hint = extract_pdf_hint(file_path)
                 authenticated = False
                 while self.doc.is_encrypted and not authenticated:
-                    dlg = PDFPasswordDialog(main_window, file_path, hint)
+                    dlg = PDFPasswordDialog(main_window, file_path, hint, shown_name)
                     if dlg.exec() != QDialog.DialogCode.Accepted:
                         self.doc.close()
                         self.doc = None
@@ -972,6 +974,7 @@ class PDFTabDocument(QWidget):
                     pw = dlg.get_password()
                     if self.doc.authenticate(pw) > 0:
                         authenticated = True
+                        self.open_password = pw
                     else:
                         QMessageBox.warning(
                             main_window,
@@ -989,6 +992,13 @@ class PDFTabDocument(QWidget):
                 self.is_modified = True
             else:
                 self.is_modified = False
+
+        # Kaydederken parola korumasını sürdürmek (pdf_protection) ve çökme kurtarması (autosave) için
+        self.was_protected = is_protected(self.doc)
+        self.protection_notice_shown = False
+        self.recovery_key = uuid.uuid4().hex
+        self.change_count = 0
+        self.snapshot_count = 0
 
         self.base_render_dpi = 1.5
         self.zoom_level = self.get_saved_zoom_level()
@@ -4032,6 +4042,8 @@ class PDFTabDocument(QWidget):
             pass
 
     def set_modified(self, modified: bool = True):
+        if modified:
+            self.change_count += 1
         if self.is_modified != modified:
             self.is_modified = modified
             self.update_tab_title()
@@ -6215,9 +6227,14 @@ class PDFTabDocument(QWidget):
         try:
             with open(self.file_path, "rb") as f:
                 b = f.read()
+            fresh = fitz.open("pdf", b)
+            if fresh.needs_pass and not fresh.authenticate(self.open_password):
+                fresh.close()
+                return  # parola değişmiş: ekrandaki belge olduğu gibi kalır
             if self.doc and not getattr(self.doc, 'is_closed', False):
                 self.doc.close()
-            self.doc = fitz.open("pdf", b)
+            self.doc = fresh
+            self.was_protected = is_protected(fresh)
             self.signed_overwrite_ok = False
             for d in self.drawings:
                 it = d.get("item_ref")
@@ -6485,6 +6502,13 @@ class PDFTabDocument(QWidget):
         self.active_text_item = item
         if popup.btn_strike.isChecked():
             item.apply_format_to_selection(strikeout=True)
+
+    def is_editing_inline(self) -> bool:
+        """Bir metin kutusuna veya tablo hücresine şu anda yazılıyor mu? (export_drawings_to_pdf düzenlemeyi bitirir)"""
+        item = self.active_text_item
+        if item and item.textInteractionFlags() & Qt.TextInteractionFlag.TextEditorInteraction:
+            return True
+        return any(isinstance(it, PDFTableItem) and it._editing_cell for it in self.scene.items())
 
     def commit_inline_text(self, item):
         if not item or not hasattr(item, 'toPlainText'):

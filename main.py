@@ -307,6 +307,8 @@ def finish_headless_wheel(app, viewer):
     if has_docs:
         viewer._wheel_headless = False
         app.setQuitOnLastWindowClosed(True)
+        if viewer.recovery_store is None:
+            viewer.start_autosave()
         activate_window(viewer)
     elif getattr(viewer, "_wheel_headless", False):
         app.quit()
@@ -467,6 +469,10 @@ def main():
     else:
         # Pencereyi tam ekran (maximized) olarak aç
         viewer.showMaximized()
+        # Çökme kurtarması: önceki oturumun sekmeleri geri geldikten (250 ms) sonra sorulur
+        from PyQt6.QtCore import QTimer
+        viewer.start_autosave()
+        QTimer.singleShot(1000, viewer.offer_recovery)
 
     if sys.platform == "darwin":
         from src.ui.mac_menu import install_mac_app_menu
@@ -478,6 +484,7 @@ def main():
             if getattr(viewer, "_wheel_headless", False):
                 viewer._wheel_headless = False
                 app.setQuitOnLastWindowClosed(True)
+                viewer.start_autosave()
             viewer.add_pdf_tab(path)
             activate_window(viewer)
 

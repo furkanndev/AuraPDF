@@ -12,9 +12,12 @@ from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QLabel, QLineEdit, QToolButton, QMessageBox, 
                              QFileDialog, QMenu, QStackedLayout, QStackedWidget, QSizePolicy, QLayout, QDialog, QApplication, QSplitter)
 from PyQt6.QtGui import (QIntValidator, QShortcut, QKeySequence, QColor, QPen, QBrush, QPixmap, QImage, QCursor)
-from PyQt6.QtCore import Qt, QPoint, QSettings, QTimer, QEvent, QFileSystemWatcher, pyqtSignal
+from PyQt6.QtCore import Qt, QPoint, QSettings, QTimer, QElapsedTimer, QEvent, QFileSystemWatcher, pyqtSignal
 
 from src.core.i18n import LanguageManager
+from src.core.autosave import RecoveryStore, default_recovery_dir
+from src.core.logger import logger
+from src.core.pdf_protection import open_copy, save_options
 from src.core.pdf_signatures import has_digital_signature
 from src.core.shortcut_helper import (
     is_mouse_shortcut,
@@ -312,6 +315,9 @@ class AuraPDFViewer(QMainWindow):
 
         # --- V3 SİSTEM YÖNETİCİLERİ ---
         self.closed_tabs_history = []
+        self.recovery_store: Optional[RecoveryStore] = None  # start_autosave ile açılır
+        self._autosave_timer = QTimer(self)
+        self._autosave_timer.timeout.connect(self._autosave_tick)
         self.file_watcher = QFileSystemWatcher(self)
         self.file_watcher.fileChanged.connect(self._on_watched_file_changed)
 
@@ -4092,6 +4098,8 @@ class AuraPDFViewer(QMainWindow):
                     if not still_open:
                         self.file_watcher.removePath(norm_path)
             widget.close_document()
+        if self.recovery_store and isinstance(widget, PDFTabDocument):
+            self.recovery_store.discard(widget.recovery_key)
         self.tab_widget.removeTab(index)
         if widget is not None:
             widget.deleteLater()
@@ -4434,6 +4442,152 @@ class AuraPDFViewer(QMainWindow):
         import json
         settings.setValue("last_session", json.dumps(open_tabs))
         settings.setValue("active_tab_index", self.tab_widget.currentIndex())
+
+    # --- Çökme sonrası kurtarma (bkz. src/core/autosave.py) ---
+    AUTOSAVE_INTERVAL_MS = 60_000
+    AUTOSAVE_RETRY_MS = 5_000
+
+    def start_autosave(self, root: Optional[str] = None):
+        """Kaydedilmemiş belgelerin kopyasını düzenli aralıkla alır. Yalnızca main.py başlatır."""
+        self.recovery_store = RecoveryStore(root or default_recovery_dir())
+        self._autosave_timer.start(self.AUTOSAVE_INTERVAL_MS)
+
+    def stop_autosave(self):
+        self._autosave_timer.stop()
+        if self.recovery_store:
+            self.recovery_store.close()
+            self.recovery_store = None
+
+    def _autosave_tick(self):
+        # Çizim, sürükleme, yazma veya açık bir pencere sırasında araya girilmez; kısa süre sonra yeniden denenir
+        tab_doc = self.get_current_tab_doc()
+        if (QApplication.mouseButtons() != Qt.MouseButton.NoButton or QApplication.activeModalWidget()
+                or QApplication.activePopupWidget() or (tab_doc and tab_doc.is_editing_inline())):
+            self._autosave_timer.setInterval(self.AUTOSAVE_RETRY_MS)
+            return
+        clock = QElapsedTimer()
+        clock.start()
+        self.autosave_now()
+        # Büyük belgede kopya alma süresi toplam zamanın %2'sini geçmez
+        self._autosave_timer.setInterval(max(self.AUTOSAVE_INTERVAL_MS, clock.elapsed() * 50))
+
+    def autosave_now(self):
+        if not self.recovery_store:
+            return
+        for idx in range(self.tab_widget.count()):
+            tab_doc = self.tab_widget.widget(idx)
+            if not isinstance(tab_doc, PDFTabDocument) or tab_doc.doc is None or len(tab_doc.doc) == 0:
+                continue
+            if not tab_doc.is_modified:
+                if tab_doc.snapshot_count:
+                    tab_doc.snapshot_count = 0
+                    self.recovery_store.discard(tab_doc.recovery_key)
+                continue
+            if tab_doc.snapshot_count == tab_doc.change_count:
+                continue
+            try:
+                self._write_snapshot(tab_doc)
+            except Exception as e:
+                logger.warning("Recovery snapshot failed: %s", e)
+
+    def _write_snapshot(self, tab_doc):
+        tab_doc.sync_form_fields()
+        tab_doc.stop_render_worker()
+        try:
+            copy = open_copy(tab_doc.doc, tab_doc.open_password)
+        finally:
+            tab_doc.rerender_visible_pages()
+        protection, _note = save_options(copy, tab_doc.was_protected, tab_doc.open_password)
+        tab_doc.export_drawings_to_pdf(copy)
+        data = copy.tobytes(**protection)
+        copy.close()
+        path = tab_doc.file_path if tab_doc.file_path and os.path.isfile(tab_doc.file_path) else ""
+        title = os.path.basename(path) if path else str(getattr(tab_doc, 'custom_title', None) or LanguageManager.tr("untitled_doc"))
+        self.recovery_store.write(tab_doc.recovery_key, data, {
+            "path": path, "title": title, "page": tab_doc.current_page_idx,
+            "mtime": os.path.getmtime(path) if path else 0,
+        })
+        tab_doc.snapshot_count = tab_doc.change_count
+
+    def _ask_recovery(self, items: list) -> str:
+        """Döner: 'restore', 'discard' veya 'later'."""
+        msg_box = QMessageBox(self)
+        from src.ui.dialog_theme import apply_dialog_theme
+        apply_dialog_theme(msg_box, self)
+        msg_box.setIcon(QMessageBox.Icon.Information)
+        msg_box.setWindowTitle(LanguageManager.tr("recovery_title"))
+        names = [item.get("title", "") for item in items]
+        shown = "\n".join(f"  • {name}" for name in names[:8]) + ("\n  ..." if len(names) > 8 else "")
+        msg_box.setTextFormat(Qt.TextFormat.PlainText)
+        msg_box.setText(LanguageManager.tr("recovery_text", files=shown))
+        btn_restore = msg_box.addButton(LanguageManager.tr("recovery_restore_btn"), QMessageBox.ButtonRole.AcceptRole)
+        btn_discard = msg_box.addButton(LanguageManager.tr("recovery_discard_btn"), QMessageBox.ButtonRole.DestructiveRole)
+        btn_later = msg_box.addButton(LanguageManager.tr("recovery_later_btn"), QMessageBox.ButtonRole.RejectRole)
+        msg_box.setDefaultButton(btn_restore)
+        msg_box.setEscapeButton(btn_later)
+        msg_box.exec()
+        clicked = msg_box.clickedButton()
+        if clicked == btn_restore:
+            return "restore"
+        return "discard" if clicked == btn_discard else "later"
+
+    def offer_recovery(self):
+        """Önceki oturum düzgün kapanmadıysa kaydedilmemiş belgeleri geri getirmeyi önerir."""
+        if not self.recovery_store:
+            return
+        if QApplication.activeModalWidget():
+            # Örneğin önceki oturumun parolalı belgesi parola bekliyor
+            QTimer.singleShot(1000, self.offer_recovery)
+            return
+        if not (items := self.recovery_store.orphans()):
+            return
+        answer = self._ask_recovery(items)
+        if answer == "discard":
+            for item in items:
+                self.recovery_store.remove(item)
+        elif answer == "restore":
+            restored = [(item, tab) for item in items if (tab := self._open_recovered(item))]
+            # Eski kopya, bu oturum kendi kopyasını yazmadan silinmez
+            self.autosave_now()
+            self.recovery_store.wait()
+            for item, tab in restored:
+                if self.recovery_store.has(tab.recovery_key):
+                    self.recovery_store.remove(item)
+
+    def _open_recovered(self, item: dict):
+        path = item.get("path") or ""
+        try:
+            unchanged = bool(path) and abs(os.path.getmtime(path) - float(item.get("mtime", 0))) < 1
+        except OSError:
+            unchanged = False
+        try:
+            tab_doc = PDFTabDocument(item["file"], self, shown_name=item.get("title", ""))
+        except Exception as e:
+            if str(e) != LanguageManager.tr("password_cancelled"):
+                QMessageBox.critical(self, LanguageManager.tr("error"), LanguageManager.tr("open_error", error=e))
+            return None
+        if unchanged:
+            for idx in range(self.tab_widget.count()):
+                other = self.tab_widget.widget(idx)
+                if (isinstance(other, PDFTabDocument) and other.file_path and not other.is_modified
+                        and os.path.abspath(other.file_path) == os.path.abspath(path)):
+                    self.close_tab(idx)
+                    break
+            tab_doc.file_path = path
+            self.file_watcher.addPath(os.path.abspath(path))
+        else:
+            # Asıl dosya taşınmış veya sonradan değişmiş: üzerine yazılmaması için ayrı belge olarak açılır
+            tab_doc.file_path = None
+            tab_doc.custom_title = LanguageManager.tr("recovery_copy_title", title=os.path.splitext(item.get("title", ""))[0])
+        tab_doc.view.setStyleSheet(f"background-color: {self.get_theme_view_bg()}; border: none;")
+        self.tab_widget.setCurrentIndex(self.tab_widget.addTab(tab_doc, item.get("title", "")))
+        tab_doc.set_modified(True)
+        tab_doc.update_tab_title()
+        self.sync_aura_tabs()
+        self.switch_to_document_view()
+        self.update_zoom_display(int(tab_doc.zoom_level * 100))
+        tab_doc.scroll_to_page(min(int(item.get("page", 0)), len(tab_doc.doc) - 1))
+        return tab_doc
 
     def restore_previous_session(self):
         if self.tab_widget.count() > 0:
@@ -5170,7 +5324,9 @@ class AuraPDFViewer(QMainWindow):
             # Render thread'i aynı belgeyi okurken serileştirme yapılmasın
             if hasattr(tab_doc, 'stop_render_worker'):
                 tab_doc.stop_render_worker()
-            export_doc = fitz.open(stream=tab_doc.doc.tobytes(), filetype="pdf")
+            export_doc = open_copy(tab_doc.doc, tab_doc.open_password)
+            # Parolalı belge parolalı kalır; şifreleme durumu üstveri değişmeden önce okunur
+            protection, protection_note = save_options(export_doc, tab_doc.was_protected, tab_doc.open_password)
             tab_doc.export_drawings_to_pdf(export_doc)
 
             # 3. Yazar üstverisi: YALNIZCA kullanıcı ayarlardan açıkça etkinleştirdiyse
@@ -5199,8 +5355,11 @@ class AuraPDFViewer(QMainWindow):
                 except Exception:
                     pass
             # garbage=3 aynı nesneleri tek tek karşılaştırır; büyük belgede ana iş parçacığını saniyelerce dondurur.
-            export_doc.save(temp_path, garbage=1, deflate=True)
+            export_doc.save(temp_path, garbage=1, deflate=True, **protection)
             export_doc.close()
+            if protection and existing_path:
+                from src.ui.dialogs.toolbox_dialogs import append_pdf_hint, extract_pdf_hint
+                append_pdf_hint(temp_path, extract_pdf_hint(existing_path))
 
             # Kendi kaydımız sırasında dosya izleyicinin gereksiz harici bildirim tetiklemesini önle
             watched = False
@@ -5234,6 +5393,8 @@ class AuraPDFViewer(QMainWindow):
                     pass
 
             tab_doc.file_path = target_path
+            if self.recovery_store:
+                self.recovery_store.discard(tab_doc.recovery_key)
             tab_doc.signed_overwrite_ok = True  # diskteki dosya artık AuraPDF'in yazdığı sürüm
             self.add_to_recent_files(target_path)
 
@@ -5258,6 +5419,10 @@ class AuraPDFViewer(QMainWindow):
                 self.thumbnails_dock.load_thumbnails_lazy()
             if hasattr(self, 'aura_right_sidebar') and self.aura_right_sidebar and self.aura_right_sidebar.isVisible():
                 self.aura_right_sidebar.load_thumbnails()
+
+            if protection_note and not tab_doc.protection_notice_shown:
+                tab_doc.protection_notice_shown = True
+                QMessageBox.warning(self, LanguageManager.tr("warning"), LanguageManager.tr(protection_note))
 
             if save_as:
                 QMessageBox.information(self, LanguageManager.tr("success"), LanguageManager.tr("save_success"))
@@ -5792,6 +5957,7 @@ class AuraPDFViewer(QMainWindow):
                     event.ignore()
                     return
         self.save_current_session()
+        self.stop_autosave()
         if hasattr(self, '_audio_record_dialog') and self._audio_record_dialog is not None:
             try:
                 self._audio_record_dialog.close()

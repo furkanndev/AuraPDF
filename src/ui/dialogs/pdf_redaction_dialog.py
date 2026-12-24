@@ -18,6 +18,7 @@ from PyQt6.QtGui import QPixmap, QImage, QColor, QPainter, QPen, QBrush
 
 import pymupdf as fitz
 from src.core.i18n import LanguageManager
+from src.core.pdf_protection import open_copy, save_options
 from src.ui.dialog_theme import apply_dialog_theme, AuraInfoCard
 from src.ui.icons import AuraIconFactory
 
@@ -714,7 +715,9 @@ class PDFRedactionDialog(QDialog):
                 self.tab_doc.sync_form_fields()
             if hasattr(self.tab_doc, 'stop_render_worker'):
                 self.tab_doc.stop_render_worker()
-            copy_doc = fitz.open(stream=self.doc.tobytes(), filetype="pdf")
+            password = getattr(self.tab_doc, 'open_password', "")
+            copy_doc = open_copy(self.doc, password)
+            protection, _note = save_options(copy_doc, getattr(self.tab_doc, 'was_protected', False), password)
             if hasattr(self.tab_doc, 'export_drawings_to_pdf'):
                 self.tab_doc.export_drawings_to_pdf(copy_doc)
             if hasattr(self.tab_doc, 'rerender_visible_pages'):
@@ -722,7 +725,7 @@ class PDFRedactionDialog(QDialog):
 
             self._execute_redactions_on_doc(copy_doc)
             temp_path = save_path + ".tmp_save"
-            copy_doc.save(temp_path, garbage=4, deflate=True)
+            copy_doc.save(temp_path, garbage=4, deflate=True, **protection)
             copy_doc.close()
             os.replace(temp_path, save_path)
 

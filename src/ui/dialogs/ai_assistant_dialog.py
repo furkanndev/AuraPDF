@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QLineEdit, QScrollArea, QWidget, QFrame,
     QStackedWidget, QProgressBar, QFileDialog, QMessageBox,
-    QApplication
+    QApplication, QCheckBox
 )
 from PyQt6.QtCore import Qt, QSize, QTimer
 from PyQt6.QtGui import QFont
@@ -38,6 +38,7 @@ class AuraAiAssistantDialog(QDialog):
 
         self.worker: Optional[AuraAiWorker] = None
         self.doc_analysis: Optional[Dict[str, Any]] = None
+        self._cloud_choice: Optional[bool] = None  # bu belge için verilen izin; None = henüz sorulmadı
 
         self.setWindowTitle(LanguageManager.tr("ai_dialog_title"))
         self.resize(860, 650)
@@ -504,8 +505,40 @@ class AuraAiAssistantDialog(QDialog):
     # =========================================================================
     # ANALİZ VE ÇALIŞMA MANTIĞI
     # =========================================================================
+    def _cloud_allowed(self) -> bool:
+        """Belge metni Gemini'ye gönderilebilir mi? Gerekirse bu belge için bir kez sorar."""
+        if not GeminiApiClient.get_api_key():
+            return False
+        if self._cloud_choice is None:
+            if GeminiApiClient.is_always_allowed():
+                self._cloud_choice = True
+            else:
+                self._cloud_choice, always = self._ask_cloud_consent()
+                if self._cloud_choice and always:
+                    GeminiApiClient.set_always_allowed(True)
+            self._update_mode_badge()
+        return self._cloud_choice
+
+    def _ask_cloud_consent(self) -> tuple:
+        """Döner: (izin verildi mi, her zaman izin ver seçildi mi)."""
+        msg_box = QMessageBox(self)
+        apply_dialog_theme(msg_box, self)
+        msg_box.setIcon(QMessageBox.Icon.Question)
+        msg_box.setWindowTitle(LanguageManager.tr("ai_consent_title"))
+        msg_box.setTextFormat(Qt.TextFormat.PlainText)
+        msg_box.setText(LanguageManager.tr("ai_consent_text", filename=os.path.basename(self.doc_path)))
+        chk_always = QCheckBox(LanguageManager.tr("ai_consent_always"))
+        msg_box.setCheckBox(chk_always)
+        btn_local = msg_box.addButton(LanguageManager.tr("ai_consent_local_btn"), QMessageBox.ButtonRole.RejectRole)
+        btn_send = msg_box.addButton(LanguageManager.tr("ai_consent_send_btn"), QMessageBox.ButtonRole.AcceptRole)
+        msg_box.setDefaultButton(btn_local)
+        msg_box.setEscapeButton(btn_local)
+        msg_box.exec()
+        return msg_box.clickedButton() == btn_send, chk_always.isChecked()
+
     def _start_analysis(self):
         """Belge analiz iş parçacığını başlatır."""
+        allow_cloud = self._cloud_allowed()
         self.progress_container.show()
         self.progress_bar.setValue(5)
         self.lbl_status.setText(LanguageManager.tr("ai_status_analyzing"))
@@ -518,7 +551,8 @@ class AuraAiAssistantDialog(QDialog):
             task_type="analyze",
             doc_path=self.doc_path,
             lang=lang,
-            parent=self
+            parent=self,
+            allow_cloud=allow_cloud
         )
         self.worker.progressChanged.connect(self._on_worker_progress)
         self.worker.analysisFinished.connect(self._on_analysis_finished)
@@ -660,6 +694,7 @@ class AuraAiAssistantDialog(QDialog):
         if not query:
             return
 
+        allow_cloud = self._cloud_allowed()
         self.txt_query.clear()
         self._add_chat_bubble(query, is_user=True)
 
@@ -675,7 +710,8 @@ class AuraAiAssistantDialog(QDialog):
             query=query,
             doc_info=doc_info,
             lang=lang,
-            parent=self
+            parent=self,
+            allow_cloud=allow_cloud
         )
         self.chat_worker.chatFinished.connect(lambda ans: self._add_chat_bubble(ans, is_user=False))
         self.chat_worker.errorOccurred.connect(lambda err: self._add_chat_bubble(f"Hata: {err}", is_user=False))
@@ -726,7 +762,9 @@ class AuraAiAssistantDialog(QDialog):
         self.btn_tab_chat.setChecked(index == 2)
 
     def _update_mode_badge(self):
-        has_gemini = bool(GeminiApiClient.get_api_key())
+        # Rozet gerçekte olanı gösterir: izin verilmediyse çözümleme yereldir
+        allowed = GeminiApiClient.is_always_allowed() if self._cloud_choice is None else self._cloud_choice
+        has_gemini = bool(allowed and GeminiApiClient.get_api_key())
         if has_gemini:
             self.lbl_mode_badge.setText(LanguageManager.tr("ai_badge_gemini"))
             self.lbl_mode_badge.setStyleSheet(
@@ -791,7 +829,7 @@ class AuraAiAssistantDialog(QDialog):
     def _open_api_settings(self):
         dlg = QDialog(self)
         dlg.setWindowTitle(LanguageManager.tr("ai_settings_title"))
-        dlg.resize(460, 210)
+        dlg.resize(460, 250)
         apply_dialog_theme(dlg, self)
 
         v = QVBoxLayout(dlg)
@@ -812,6 +850,10 @@ class AuraAiAssistantDialog(QDialog):
         txt_k.setText(loaded_key)
         v.addWidget(txt_k)
 
+        chk_ask = QCheckBox(LanguageManager.tr("ai_settings_ask_each"), dlg)
+        chk_ask.setChecked(not GeminiApiClient.is_always_allowed())
+        v.addWidget(chk_ask)
+
         h_btn = QHBoxLayout()
         h_btn.addStretch(1)
 
@@ -820,6 +862,8 @@ class AuraAiAssistantDialog(QDialog):
         btn_save.clicked.connect(lambda: (
             # Yalnızca değiştiyse yaz: Anahtar Zinciri okunamadığında boş görünen alan anahtarı silmesin
             GeminiApiClient.set_api_key(txt_k.text()) if txt_k.text().strip() != loaded_key else None,
+            GeminiApiClient.set_always_allowed(not chk_ask.isChecked()),
+            setattr(self, '_cloud_choice', None),
             self._update_mode_badge(),
             dlg.accept()
         ))

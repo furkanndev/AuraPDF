@@ -288,6 +288,15 @@ class GeminiApiClient:
         write_secret(QSettings("AuraPDF", "AI"), "gemini_api_key", key)
 
     @classmethod
+    def is_always_allowed(cls) -> bool:
+        """Kullanıcı belge metninin her seferinde sorulmadan Google'a gönderilmesine izin verdi mi?"""
+        return QSettings("AuraPDF", "AI").value("gemini_always_allowed", False, type=bool)
+
+    @classmethod
+    def set_always_allowed(cls, allowed: bool):
+        QSettings("AuraPDF", "AI").setValue("gemini_always_allowed", bool(allowed))
+
+    @classmethod
     def call_gemini(cls, prompt: str, system_instruction: str = "", model: str = "gemini-2.5-flash") -> str:
         """Gemini API'sine REST çağrısı yapar ve yanıt metnini döndürür."""
         api_key = cls.get_api_key()
@@ -356,7 +365,8 @@ class AuraAiWorker(QThread):
         query: str = "",
         doc_info: Optional[Dict[str, Any]] = None,
         lang: str = "tr",
-        parent=None
+        parent=None,
+        allow_cloud: bool = False
     ):
         super().__init__(parent)
         self.task_type = task_type
@@ -364,6 +374,7 @@ class AuraAiWorker(QThread):
         self.query = query
         self.doc_info = doc_info
         self.lang = lang
+        self.allow_cloud = allow_cloud  # False iken belge metni bilgisayardan çıkmaz
         self._is_aborted = False
 
     def abort(self):
@@ -401,7 +412,7 @@ class AuraAiWorker(QThread):
 
         # Gemini API anahtarı varsa daha derin zeka özetini sorgula
         gemini_summary = None
-        if GeminiApiClient.get_api_key() and doc_info.get("has_text", False):
+        if self.allow_cloud and GeminiApiClient.get_api_key() and doc_info.get("has_text", False):
             try:
                 self.progressChanged.emit(90, LanguageManager.tr("ui_google_gemini_ai_ile_derin_analiz"))
                 prompt = (
@@ -434,7 +445,7 @@ class AuraAiWorker(QThread):
             return
 
         # 1. Gemini etkinse doğrudan sor
-        api_key = GeminiApiClient.get_api_key()
+        api_key = GeminiApiClient.get_api_key() if self.allow_cloud else ""
         if api_key and self.doc_info and self.doc_info.get("has_text", False):
             try:
                 self.progressChanged.emit(60, LanguageManager.tr("ui_gemini_ai_yanit_hazirliyor"))

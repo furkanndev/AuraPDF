@@ -26,8 +26,9 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
                              QTabWidget, QWidget, QSlider, QColorDialog, QApplication,
                              QScrollArea, QGridLayout)
 from PyQt6.QtGui import (QImage, QPixmap, QIcon, QColor, QPainter, QPen, QBrush, QFont, QFontMetrics, QShortcut, QKeySequence, QTransform)
-from PyQt6.QtCore import (Qt, QThread, pyqtSignal, QSize, QByteArray, QBuffer, QIODevice, QRectF, QPointF, QTimer)
+from PyQt6.QtCore import (Qt, QThread, pyqtSignal, QSize, QByteArray, QBuffer, QIODevice, QRectF, QPointF, QStandardPaths, QTimer)
 from src.core.i18n import LanguageManager
+from src.core.logger import logger
 from src.ui.dialog_theme import apply_aura_dialog_style, AuraInfoCard, get_theme_palette
 from src.ui.aura_stepper import AuraSpinBox
 from src.ui.icons import AuraIconFactory
@@ -3356,6 +3357,14 @@ def extract_pdf_hint(file_path: str) -> Optional[str]:
 
 
 
+def append_pdf_hint(file_path: str, hint: Optional[str]) -> None:
+    """Parola ipucunu PDF'in sonuna, okuyucuların yok saydığı bir yorum satırı olarak ekler."""
+    if hint:
+        b64 = base64.b64encode(hint.encode("utf-8")).decode("ascii")
+        with open(file_path, "ab") as f:
+            f.write(f"\n%AuraPDF_Hint:{b64}\n".encode("ascii"))
+
+
 # --- POWERPOINT (.PPTX) VE EXCEL (.XLSX) DÖNÜŞTÜRÜCÜ DİYALOGLARI ---
 
 def map_pdf_rect_to_visual(r: fitz.Rect, rot: int, w_unrot: float, h_unrot: float) -> fitz.Rect:
@@ -4192,6 +4201,19 @@ class PDFEncryptDialog(QDialog):
         if path:
             line_dst.setText(path)
 
+    def _pick_recovery_key_path(self, pdf_path: str) -> str:
+        """Anahtar dosyasının yerini sorar; PDF ile aynı klasör seçilirse riski söyler. İptalde '' döner."""
+        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation) or os.path.expanduser("~")
+        pdf_folder = os.path.normcase(os.path.dirname(os.path.abspath(pdf_path)))
+        if os.path.normcase(os.path.abspath(folder)) == pdf_folder:
+            folder = os.path.expanduser("~")
+        name = os.path.splitext(os.path.basename(pdf_path))[0] + "_Kurtarma_Anahtari.txt"
+        path, _ = QFileDialog.getSaveFileName(self, LanguageManager.tr("encrypt_key_save_title"), os.path.join(folder, name),
+                                              LanguageManager.tr("ui_metin_dosyasi_txt"))
+        if path and os.path.normcase(os.path.dirname(os.path.abspath(path))) == pdf_folder:
+            QMessageBox.warning(self, LanguageManager.tr("warning"), LanguageManager.tr("encrypt_key_same_folder"))
+        return path
+
     def execute_encrypt(self):
         src_path = self.txt_protect_src.text().strip()
         dst_path = self.txt_protect_dst.text().strip()
@@ -4257,21 +4279,15 @@ class PDFEncryptDialog(QDialog):
             hint_val = self.txt_protect_hint.text().strip()
             if hint_val:
                 try:
-                    b64 = base64.b64encode(hint_val.encode("utf-8")).decode("ascii")
-                    with open(dst_path, "ab") as f:
-                        f.write(f"\n%AuraPDF_Hint:{b64}\n".encode("ascii"))
+                    append_pdf_hint(dst_path, hint_val)
                 except Exception:
                     pass
 
-            # Kurtarma anahtarı metin dosyasını otomatik olarak PDF'in bulunduğu dizine kaydet
+            # Kurtarma anahtarı belgeyi tek başına açar: yeri kullanıcı seçer, PDF'in yanına kendiliğinden yazılmaz
             saved_txt_msg = ""
             rec_key = self.txt_recovery_key.text().strip()
             if self.chk_gen_recovery.isChecked() and rec_key:
                 try:
-                    dst_dir = os.path.dirname(os.path.abspath(dst_path))
-                    base_name, _ = os.path.splitext(os.path.basename(dst_path))
-                    txt_path = os.path.join(dst_dir, f"{base_name}_Kurtarma_Anahtari.txt")
-                    
                     sha256_hash = hashlib.sha256()
                     md5_hash = hashlib.md5()
                     file_size = 0
@@ -4322,12 +4338,15 @@ class PDFEncryptDialog(QDialog):
                         "DİKKAT: Bu dosyayı güvenli bir yerde saklayınız.\n"
                         "============================================================\n"
                     )
-                    with open(txt_path, "w", encoding="utf-8") as f:
-                        f.write(content)
-                    
-                    saved_txt_msg = f"\n\n{LanguageManager.tr('encrypt_txt_saved', path=txt_path)}"
+                    txt_path = self._pick_recovery_key_path(dst_path)
+                    if txt_path:
+                        with open(txt_path, "w", encoding="utf-8") as f:
+                            f.write(content)
+                        saved_txt_msg = f"\n\n{LanguageManager.tr('encrypt_txt_saved', path=txt_path)}"
                 except Exception as ex:
-                    print(f"Kurtarma anahtarı txt dosyası kaydedilemedi: {ex}")
+                    logger.warning("Recovery key file could not be saved: %s", ex)
+                if not saved_txt_msg:
+                    saved_txt_msg = f"\n\n{LanguageManager.tr('encrypt_key_not_saved', code=rec_key)}"
 
             info_msg = LanguageManager.tr("encrypt_success_protect", path=dst_path) + saved_txt_msg
             QMessageBox.information(self, LanguageManager.tr("success"), info_msg)
@@ -4776,6 +4795,8 @@ class PDFPasswordRecoveryDialog(QDialog):
                     cand2 = os.path.join(os.path.dirname(file_path), fname)
                     if os.path.isfile(cand2):
                         candidate_pdf = cand2
+            if not os.path.isfile(candidate_pdf) and (match_path := re.search(r"Tam Dosya Yolu\s*[:=]\s*(.+)", content)):
+                candidate_pdf = match_path.group(1).strip()
             if os.path.isfile(candidate_pdf):
                 self.set_source_file(candidate_pdf)
 
@@ -7958,7 +7979,7 @@ class PDFBackgroundDialog(QDialog):
 
 
 class PDFPasswordDialog(QDialog):
-    def __init__(self, parent=None, file_path: str = "", hint: Optional[str] = None):
+    def __init__(self, parent=None, file_path: str = "", hint: Optional[str] = None, shown_name: str = ""):
         if isinstance(parent, str) and not file_path:
             file_path = parent
             parent = None
@@ -7980,7 +8001,7 @@ class PDFPasswordDialog(QDialog):
         layout.setSpacing(14)
 
         # Başlık ve dosya bilgisi
-        fname = os.path.basename(self.file_path) if self.file_path else ""
+        fname = shown_name or (os.path.basename(self.file_path) if self.file_path else "")
         lbl_prompt = QLabel(LanguageManager.tr("password_required_prompt", filename=fname))
         lbl_prompt.setWordWrap(True)
         lbl_prompt.setStyleSheet("font-size: 13px; font-weight: 500;")
